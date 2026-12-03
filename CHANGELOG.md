@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Storico ELO nel profilo giocatore con filtro globale/stagionale predisposto.
+- Podio `Best Mates` basato sull'ELO guadagnato insieme e sul numero di partite.
+
 ## [1.0.0] - 2026-11-11
 
 ### Added

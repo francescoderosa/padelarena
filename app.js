@@ -66,6 +66,8 @@ let syncDebounceTimer = null;
 let isSyncing = false;
 let activePage = 'ranking';
 let pushPublicKey = null;
+let activeProfilePeriod = 'global';
+let profileAnalyticsCache = { key: null, value: null };
 
 // ── ARCADE AUDIO SYNTHESIZER (Pure Web Audio API, Zero Dependencies) ───────
 let audioCtx = null;
@@ -672,6 +674,141 @@ function computeMatchEloBreakdown(targetMatch) {
   return { deltas, calculation };
 }
 
+function profileAnalyticsKey() {
+  return [
+    state.updatedAt || 0,
+    state.players.length,
+    state.matches.length,
+    state.tournaments.length,
+  ].join(':');
+}
+
+function createAnalyticsScope() {
+  return { ratings: {}, history: {}, partners: {} };
+}
+
+function ensureAnalyticsPlayer(scope, playerId) {
+  if (scope.ratings[playerId] === undefined) scope.ratings[playerId] = ELO_DEFAULT;
+  if (!scope.history[playerId]) scope.history[playerId] = [];
+  if (!scope.partners[playerId]) scope.partners[playerId] = {};
+}
+
+function addAnalyticsPoint(scope, playerId, match, delta) {
+  ensureAnalyticsPlayer(scope, playerId);
+  scope.history[playerId].push({
+    date: match.date || '',
+    elo: scope.ratings[playerId],
+    delta,
+    matchId: match.id || '',
+  });
+}
+
+function buildProfileAnalytics() {
+  const key = profileAnalyticsKey();
+  if (profileAnalyticsCache.key === key && profileAnalyticsCache.value) return profileAnalyticsCache.value;
+
+  const stats = {};
+  const global = createAnalyticsScope();
+  const seasons = {};
+  state.players.forEach(player => {
+    stats[player.id] = { wins: 0, losses: 0, draws: 0, played: 0 };
+    ensureAnalyticsPlayer(global, player.id);
+  });
+
+  const completed = [...state.matches]
+    .filter(match => (
+      match.status === 'completed'
+      && Array.isArray(match.teamA)
+      && Array.isArray(match.teamB)
+      && Number.isFinite(Number(match.scoreA))
+      && Number.isFinite(Number(match.scoreB))
+    ))
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  const applyMatch = (scope, match, pA, pB, deltaA, deltaB) => {
+    pA.forEach(player => {
+      scope.ratings[player.id] = Math.round(scope.ratings[player.id] + deltaA);
+      addAnalyticsPoint(scope, player.id, match, deltaA);
+    });
+    pB.forEach(player => {
+      scope.ratings[player.id] = Math.round(scope.ratings[player.id] + deltaB);
+      addAnalyticsPoint(scope, player.id, match, deltaB);
+    });
+
+    const recordPartners = (team, delta) => team.forEach(player => {
+      const partnerIds = new Set(team.filter(other => other.id !== player.id).map(other => other.id));
+      partnerIds.forEach(partnerId => {
+        const partner = scope.partners[player.id][partnerId] || { eloGained: 0, matches: 0 };
+        partner.eloGained += delta;
+        partner.matches++;
+        scope.partners[player.id][partnerId] = partner;
+      });
+    });
+    recordPartners(pA, deltaA);
+    recordPartners(pB, deltaB);
+  };
+
+  completed.forEach(match => {
+    const pA = match.teamA.map(id => getPlayer(id)).filter(Boolean);
+    const pB = match.teamB.map(id => getPlayer(id)).filter(Boolean);
+    if (pA.length < 2 || pB.length < 2) return;
+
+    const globalPlayersA = pA.map(player => ({ id: player.id, elo: global.ratings[player.id] }));
+    const globalPlayersB = pB.map(player => ({ id: player.id, elo: global.ratings[player.id] }));
+    const elo = computeElo(globalPlayersA, globalPlayersB, Number(match.scoreA), Number(match.scoreB));
+    applyMatch(global, match, globalPlayersA, globalPlayersB, elo.deltaA, elo.deltaB);
+
+    [...match.teamA, ...match.teamB].forEach(id => {
+      if (stats[id]) stats[id].played++;
+    });
+    if (Number(match.scoreA) > Number(match.scoreB)) {
+      match.teamA.forEach(id => { if (stats[id]) stats[id].wins++; });
+      match.teamB.forEach(id => { if (stats[id]) stats[id].losses++; });
+    } else if (Number(match.scoreB) > Number(match.scoreA)) {
+      match.teamB.forEach(id => { if (stats[id]) stats[id].wins++; });
+      match.teamA.forEach(id => { if (stats[id]) stats[id].losses++; });
+    } else {
+      [...match.teamA, ...match.teamB].forEach(id => { if (stats[id]) stats[id].draws++; });
+    }
+
+    if (match.seasonId === undefined || match.seasonId === null || match.seasonId === '') return;
+    const seasonId = String(match.seasonId);
+    if (!seasons[seasonId]) {
+      seasons[seasonId] = createAnalyticsScope();
+      state.players.forEach(player => ensureAnalyticsPlayer(seasons[seasonId], player.id));
+    }
+    const season = seasons[seasonId];
+    const seasonPlayersA = pA.map(player => ({ id: player.id, elo: season.ratings[player.id] }));
+    const seasonPlayersB = pB.map(player => ({ id: player.id, elo: season.ratings[player.id] }));
+    const seasonElo = computeElo(seasonPlayersA, seasonPlayersB, Number(match.scoreA), Number(match.scoreB));
+    applyMatch(season, match, seasonPlayersA, seasonPlayersB, seasonElo.deltaA, seasonElo.deltaB);
+  });
+
+  const seasonDefinitions = Array.isArray(state.seasons) ? state.seasons : [];
+  const seasonOptions = Object.keys(seasons).map(id => {
+    const definition = seasonDefinitions.find(season => String(season.id) === id);
+    return { id, label: definition?.name || definition?.label || `Stagione ${id}` };
+  });
+  const value = { stats, scopes: { global, seasons }, seasonOptions };
+  profileAnalyticsCache = { key, value };
+  return value;
+}
+
+function profilePeriodOptions(analytics) {
+  return [{ id: 'global', label: 'Globale' }, ...analytics.seasonOptions.map(season => ({
+    id: `season:${season.id}`,
+    label: season.label,
+  }))];
+}
+
+function getProfileScope(analytics, period) {
+  if (period.startsWith('season:')) {
+    const seasonId = period.slice('season:'.length);
+    if (analytics.scopes.seasons[seasonId]) return analytics.scopes.seasons[seasonId];
+  }
+  return analytics.scopes.global;
+}
+
 function formatEloPercent(value) {
   return `${Math.round(value * 100)}%`;
 }
@@ -925,21 +1062,7 @@ function teamPreviewMarkup(ids, teamClass) {
 
 // ── RANKING (FIGHTING GAME ROSTER STYLE) ──────────────────────────────────────
 function buildPlayerStats() {
-  const stats = {};
-  state.players.forEach(p => { stats[p.id] = { wins: 0, losses: 0, draws: 0, played: 0 }; });
-  state.matches.filter(m => m.status === 'completed').forEach(m => {
-    [...m.teamA, ...m.teamB].forEach(id => { if (stats[id]) stats[id].played++; });
-    if (m.scoreA > m.scoreB) {
-      m.teamA.forEach(id => { if (stats[id]) stats[id].wins++; });
-      m.teamB.forEach(id => { if (stats[id]) stats[id].losses++; });
-    } else if (m.scoreB > m.scoreA) {
-      m.teamB.forEach(id => { if (stats[id]) stats[id].wins++; });
-      m.teamA.forEach(id => { if (stats[id]) stats[id].losses++; });
-    } else {
-      [...m.teamA, ...m.teamB].forEach(id => { if (stats[id]) stats[id].draws++; });
-    }
-  });
-  return stats;
+  return buildProfileAnalytics().stats;
 }
 
 function renderRanking() {
@@ -1366,11 +1489,100 @@ function renderPlayers() {
   bindPlayerDetailEvents(c);
 }
 
-function openPlayerDetail(id) {
+function formatProfileDate(date) {
+  if (!date) return 'Inizio';
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+
+function renderEloTrend(playerId, scope) {
+  const history = scope.history[playerId] || [];
+  if (!history.length) return '<p class="profile-section-caption">Nessun dato per questo periodo.</p>';
+  const points = [{ date: '', elo: ELO_DEFAULT }, ...history];
+
+  const width = 560;
+  const height = 190;
+  const padding = { top: 16, right: 14, bottom: 34, left: 42 };
+  const values = points.map(point => point.elo);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = Math.max(40, max - min);
+  const yMin = Math.floor((min - range * 0.15) / 10) * 10;
+  const yMax = Math.ceil((max + range * 0.15) / 10) * 10;
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const coordinates = points.map((point, index) => {
+    const x = padding.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
+    const y = padding.top + ((yMax - point.elo) / (yMax - yMin)) * plotHeight;
+    return { x, y, point };
+  });
+  const line = coordinates.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+  const area = `${padding.left},${height - padding.bottom} ${line} ${width - padding.right},${height - padding.bottom}`;
+  const last = coordinates[coordinates.length - 1];
+  const delta = last.point.elo - ELO_DEFAULT;
+  const lastDate = last.point.date ? formatProfileDate(last.point.date) : 'Inizio';
+
+  return `<div class="profile-elo-trend">
+    <div class="profile-section-heading">
+      <div>
+        <div class="player-detail-section-title">ELO trend</div>
+        <p class="profile-section-caption">${lastDate} · ${last.point.elo} ELO</p>
+      </div>
+      <strong class="profile-trend-delta ${delta >= 0 ? 'is-positive' : 'is-negative'}">${delta >= 0 ? '+' : ''}${delta}</strong>
+    </div>
+    <div class="profile-chart-wrap">
+      <svg class="profile-elo-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Andamento ELO">
+        <line class="profile-chart-baseline" x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" />
+        <polygon class="profile-chart-area" points="${area}" />
+        <polyline class="profile-chart-line" points="${line}" />
+        <circle class="profile-chart-dot" cx="${last.x}" cy="${last.y}" r="5" />
+        <text class="profile-chart-label" x="${padding.left - 8}" y="${padding.top + 6}" text-anchor="end">${yMax}</text>
+        <text class="profile-chart-label" x="${padding.left - 8}" y="${height - padding.bottom + 5}" text-anchor="end">${yMin}</text>
+      </svg>
+    </div>
+  </div>`;
+}
+
+function renderBestMates(playerId, scope) {
+  const entries = Object.entries(scope.partners[playerId] || {})
+    .map(([partnerId, values]) => ({ partner: getPlayer(partnerId), ...values }))
+    .filter(entry => entry.partner)
+    .sort((a, b) => b.eloGained - a.eloGained || b.matches - a.matches || a.partner.name.localeCompare(b.partner.name, 'it'))
+    .slice(0, 3);
+  if (!entries.length) return '';
+
+  let previous = null;
+  return `<section class="profile-analytics-section">
+    <div class="profile-section-heading">
+      <div>
+        <div class="player-detail-section-title">Best Mates</div>
+        <p class="profile-section-caption">ELO guadagnati insieme · classifica globale</p>
+      </div>
+    </div>
+    <div class="best-mates-list">${entries.map((entry, index) => {
+      const tied = previous && previous.eloGained === entry.eloGained && previous.matches === entry.matches;
+      const rank = tied ? previous.rank : index + 1;
+      previous = { eloGained: entry.eloGained, matches: entry.matches, rank };
+      return `<div class="best-mate-row">
+        <span class="best-mate-rank">${rank}</span>
+        <span class="best-mate-avatar">${playerImageMarkup(entry.partner, 'closeup')}</span>
+        <span class="best-mate-name">${escHtml(entry.partner.name)}</span>
+        <span class="best-mate-value"><strong>${entry.eloGained >= 0 ? '+' : ''}${entry.eloGained}</strong><small>${entry.matches} ${entry.matches === 1 ? 'partita' : 'partite'}</small></span>
+      </div>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+function renderPlayerDetail(id, period = 'global') {
   const player = getPlayer(id);
   if (!player) return;
 
-  const stats = buildPlayerStats()[id] || { wins: 0, losses: 0, draws: 0, played: 0 };
+  const analytics = buildProfileAnalytics();
+  const stats = analytics.stats[id] || { wins: 0, losses: 0, draws: 0, played: 0 };
+  const globalHistory = analytics.scopes.global.history[id] || [];
+  const selectedPeriod = profilePeriodOptions(analytics).some(option => option.id === period) ? period : 'global';
+  const scope = getProfileScope(analytics, selectedPeriod);
   const winRate = stats.played ? Math.round(stats.wins / stats.played * 100) : 0;
   const tier = getPlayerTier(player.elo);
   const body = document.getElementById('player-detail-body');
@@ -1395,7 +1607,15 @@ function openPlayerDetail(id) {
       <div class="player-detail-stat stat-loss"><strong>${stats.losses}</strong><span>Sconfitte</span></div>
       <div class="player-detail-stat"><strong>${stats.draws}</strong><span>Pareggi</span></div>
       <div class="player-detail-stat stat-rate"><strong>${winRate}%</strong><span>Win rate</span></div>
-    </div>`;
+    </div>
+    ${globalHistory.length ? `<section class="profile-analytics-section">
+      <div class="profile-section-heading">
+        <div class="profile-period-toggle" role="group" aria-label="Periodo ELO">
+          ${profilePeriodOptions(analytics).map(option => `<button class="profile-period-btn ${option.id === selectedPeriod ? 'active' : ''}" data-profile-period="${escHtml(option.id)}">${escHtml(option.label)}</button>`).join('')}
+        </div>
+      </div>
+      ${renderEloTrend(id, scope)}
+    </section>${renderBestMates(id, analytics.scopes.global)}` : ''}`;
   const detailImage = body.querySelector('.player-detail-image');
   detailImage.setAttribute('role', 'button');
   detailImage.setAttribute('tabindex', '0');
@@ -1406,7 +1626,18 @@ function openPlayerDetail(id) {
     event.preventDefault();
     openPlayerImageFullscreen(player);
   });
+  body.querySelectorAll('[data-profile-period]').forEach(button => {
+    button.addEventListener('click', () => {
+      activeProfilePeriod = button.dataset.profilePeriod || 'global';
+      renderPlayerDetail(id, activeProfilePeriod);
+    });
+  });
   openModal('modal-player-detail');
+}
+
+function openPlayerDetail(id) {
+  activeProfilePeriod = 'global';
+  renderPlayerDetail(id, activeProfilePeriod);
 }
 
 function openPlayerImageFullscreen(player) {
