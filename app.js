@@ -273,6 +273,7 @@ function saveSyncConfig() {
 
 function saveState(skipCloud = false) {
   state.updatedAt = Date.now();
+  profileAnalyticsCache = { key: null, value: null };
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
   if (!skipCloud && syncConfig.autoSync) {
@@ -627,20 +628,36 @@ function computeElo(pA, pB, scoreA, scoreB) {
   };
 }
 
-function recomputeAllElo() {
-  state.players.forEach(p => { p.elo = ELO_DEFAULT; });
-  const sorted = [...state.matches]
-    .filter(m => m.status === 'completed')
+function getCompletedMatches() {
+  return state.matches
+    .filter(m => (
+      m.status === 'completed'
+      && Array.isArray(m.teamA)
+      && Array.isArray(m.teamB)
+      && Number.isFinite(Number(m.scoreA))
+      && Number.isFinite(Number(m.scoreB))
+    ))
     .sort((a, b) => new Date(a.date) - new Date(b.date));
+}
 
-  sorted.forEach(m => {
-    const pA = m.teamA.map(id => state.players.find(p => p.id === id)).filter(Boolean);
-    const pB = m.teamB.map(id => state.players.find(p => p.id === id)).filter(Boolean);
+function replayElo(matches, onMatch = () => {}) {
+  const ratings = Object.fromEntries(state.players.map(p => [p.id, ELO_DEFAULT]));
+  matches.forEach(m => {
+    const pA = m.teamA.map(id => ({ id, elo: ratings[id] })).filter(p => Number.isFinite(p.elo));
+    const pB = m.teamB.map(id => ({ id, elo: ratings[id] })).filter(p => Number.isFinite(p.elo));
     if (pA.length < 2 || pB.length < 2) return;
-    const { deltaA, deltaB } = computeElo(pA, pB, m.scoreA, m.scoreB);
-    pA.forEach(p => { p.elo = Math.round(p.elo + deltaA); });
-    pB.forEach(p => { p.elo = Math.round(p.elo + deltaB); });
+
+    const elo = computeElo(pA, pB, Number(m.scoreA), Number(m.scoreB));
+    pA.forEach(p => { ratings[p.id] += elo.deltaA; });
+    pB.forEach(p => { ratings[p.id] += elo.deltaB; });
+    onMatch({ match: m, pA, pB, elo, ratings });
   });
+  return ratings;
+}
+
+function recomputeAllElo() {
+  const ratings = replayElo(getCompletedMatches());
+  state.players.forEach(p => { p.elo = ratings[p.id]; });
 }
 
 function computeMatchEloDeltas(targetMatch) {
@@ -648,27 +665,13 @@ function computeMatchEloDeltas(targetMatch) {
 }
 
 function computeMatchEloBreakdown(targetMatch) {
-  const ratings = Object.fromEntries(state.players.map(p => [p.id, ELO_DEFAULT]));
   const deltas = {};
   let calculation = null;
-  const completed = [...state.matches]
-    .filter(m => m.status === 'completed' && Number.isFinite(m.scoreA) && Number.isFinite(m.scoreB))
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
-
-  completed.forEach(m => {
-    const pA = m.teamA.map(id => ({ id, elo: ratings[id] ?? ELO_DEFAULT }));
-    const pB = m.teamB.map(id => ({ id, elo: ratings[id] ?? ELO_DEFAULT }));
-    if (pA.length < 2 || pB.length < 2) return;
-
-    const elo = computeElo(pA, pB, m.scoreA, m.scoreB);
-    if (m.id === targetMatch.id) {
-      pA.forEach(p => { deltas[p.id] = elo.deltaA; });
-      pB.forEach(p => { deltas[p.id] = elo.deltaB; });
-      calculation = elo;
-    }
-
-    pA.forEach(p => { ratings[p.id] += elo.deltaA; });
-    pB.forEach(p => { ratings[p.id] += elo.deltaB; });
+  replayElo(getCompletedMatches(), ({ match, pA, pB, elo }) => {
+    if (match.id !== targetMatch.id) return;
+    pA.forEach(p => { deltas[p.id] = elo.deltaA; });
+    pB.forEach(p => { deltas[p.id] = elo.deltaB; });
+    calculation = elo;
   });
 
   return { deltas, calculation };
@@ -684,23 +687,62 @@ function profileAnalyticsKey() {
 }
 
 function createAnalyticsScope() {
-  return { ratings: {}, history: {}, partners: {} };
+  return { history: {}, partners: {} };
 }
 
 function ensureAnalyticsPlayer(scope, playerId) {
-  if (scope.ratings[playerId] === undefined) scope.ratings[playerId] = ELO_DEFAULT;
   if (!scope.history[playerId]) scope.history[playerId] = [];
   if (!scope.partners[playerId]) scope.partners[playerId] = {};
 }
 
-function addAnalyticsPoint(scope, playerId, match, delta) {
+function addAnalyticsPoint(scope, playerId, elo, match, delta) {
   ensureAnalyticsPlayer(scope, playerId);
   scope.history[playerId].push({
     date: match.date || '',
-    elo: scope.ratings[playerId],
+    elo,
     delta,
     matchId: match.id || '',
   });
+}
+
+function recordAnalyticsMatch(scope, { match, pA, pB, elo, ratings }) {
+  pA.forEach(player => addAnalyticsPoint(scope, player.id, ratings[player.id], match, elo.deltaA));
+  pB.forEach(player => addAnalyticsPoint(scope, player.id, ratings[player.id], match, elo.deltaB));
+
+  const recordPartners = (team, delta) => team.forEach(player => {
+    ensureAnalyticsPlayer(scope, player.id);
+    const partnerIds = new Set(team.filter(other => other.id !== player.id).map(other => other.id));
+    partnerIds.forEach(partnerId => {
+      const partner = scope.partners[player.id][partnerId] || { eloGained: 0, matches: 0 };
+      partner.eloGained += delta;
+      partner.matches++;
+      scope.partners[player.id][partnerId] = partner;
+    });
+  });
+  recordPartners(pA, elo.deltaA);
+  recordPartners(pB, elo.deltaB);
+}
+
+function recordMatchStats(stats, match) {
+  const scoreA = Number(match.scoreA);
+  const scoreB = Number(match.scoreB);
+  [...match.teamA, ...match.teamB].forEach(id => {
+    if (stats[id]) stats[id].played++;
+  });
+  if (scoreA > scoreB) {
+    match.teamA.forEach(id => { if (stats[id]) stats[id].wins++; });
+    match.teamB.forEach(id => { if (stats[id]) stats[id].losses++; });
+  } else if (scoreB > scoreA) {
+    match.teamB.forEach(id => { if (stats[id]) stats[id].wins++; });
+    match.teamA.forEach(id => { if (stats[id]) stats[id].losses++; });
+  } else {
+    [...match.teamA, ...match.teamB].forEach(id => { if (stats[id]) stats[id].draws++; });
+  }
+}
+
+function getMatchSeasonId(match) {
+  if (match.seasonId === undefined || match.seasonId === null || match.seasonId === '') return null;
+  return String(match.seasonId);
 }
 
 function buildProfileAnalytics() {
@@ -708,80 +750,31 @@ function buildProfileAnalytics() {
   if (profileAnalyticsCache.key === key && profileAnalyticsCache.value) return profileAnalyticsCache.value;
 
   const stats = {};
-  const global = createAnalyticsScope();
-  const seasons = {};
   state.players.forEach(player => {
     stats[player.id] = { wins: 0, losses: 0, draws: 0, played: 0 };
-    ensureAnalyticsPlayer(global, player.id);
   });
 
-  const completed = [...state.matches]
-    .filter(match => (
-      match.status === 'completed'
-      && Array.isArray(match.teamA)
-      && Array.isArray(match.teamB)
-      && Number.isFinite(Number(match.scoreA))
-      && Number.isFinite(Number(match.scoreB))
-    ))
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
-
-  const applyMatch = (scope, match, pA, pB, deltaA, deltaB) => {
-    pA.forEach(player => {
-      scope.ratings[player.id] = Math.round(scope.ratings[player.id] + deltaA);
-      addAnalyticsPoint(scope, player.id, match, deltaA);
+  const buildScope = (matches, onMatch = () => {}) => {
+    const scope = createAnalyticsScope();
+    state.players.forEach(player => ensureAnalyticsPlayer(scope, player.id));
+    replayElo(matches, replay => {
+      recordAnalyticsMatch(scope, replay);
+      onMatch(replay.match);
     });
-    pB.forEach(player => {
-      scope.ratings[player.id] = Math.round(scope.ratings[player.id] + deltaB);
-      addAnalyticsPoint(scope, player.id, match, deltaB);
-    });
-
-    const recordPartners = (team, delta) => team.forEach(player => {
-      const partnerIds = new Set(team.filter(other => other.id !== player.id).map(other => other.id));
-      partnerIds.forEach(partnerId => {
-        const partner = scope.partners[player.id][partnerId] || { eloGained: 0, matches: 0 };
-        partner.eloGained += delta;
-        partner.matches++;
-        scope.partners[player.id][partnerId] = partner;
-      });
-    });
-    recordPartners(pA, deltaA);
-    recordPartners(pB, deltaB);
+    return scope;
   };
 
-  completed.forEach(match => {
-    const pA = match.teamA.map(id => getPlayer(id)).filter(Boolean);
-    const pB = match.teamB.map(id => getPlayer(id)).filter(Boolean);
-    if (pA.length < 2 || pB.length < 2) return;
+  const completed = getCompletedMatches();
+  const seasonIds = new Set();
+  const global = buildScope(completed, match => {
+    recordMatchStats(stats, match);
+    const seasonId = getMatchSeasonId(match);
+    if (seasonId !== null) seasonIds.add(seasonId);
+  });
 
-    const globalPlayersA = pA.map(player => ({ id: player.id, elo: global.ratings[player.id] }));
-    const globalPlayersB = pB.map(player => ({ id: player.id, elo: global.ratings[player.id] }));
-    const elo = computeElo(globalPlayersA, globalPlayersB, Number(match.scoreA), Number(match.scoreB));
-    applyMatch(global, match, globalPlayersA, globalPlayersB, elo.deltaA, elo.deltaB);
-
-    [...match.teamA, ...match.teamB].forEach(id => {
-      if (stats[id]) stats[id].played++;
-    });
-    if (Number(match.scoreA) > Number(match.scoreB)) {
-      match.teamA.forEach(id => { if (stats[id]) stats[id].wins++; });
-      match.teamB.forEach(id => { if (stats[id]) stats[id].losses++; });
-    } else if (Number(match.scoreB) > Number(match.scoreA)) {
-      match.teamB.forEach(id => { if (stats[id]) stats[id].wins++; });
-      match.teamA.forEach(id => { if (stats[id]) stats[id].losses++; });
-    } else {
-      [...match.teamA, ...match.teamB].forEach(id => { if (stats[id]) stats[id].draws++; });
-    }
-
-    if (match.seasonId === undefined || match.seasonId === null || match.seasonId === '') return;
-    const seasonId = String(match.seasonId);
-    if (!seasons[seasonId]) {
-      seasons[seasonId] = createAnalyticsScope();
-      state.players.forEach(player => ensureAnalyticsPlayer(seasons[seasonId], player.id));
-    }
-    const season = seasons[seasonId];
-    const seasonPlayersA = pA.map(player => ({ id: player.id, elo: season.ratings[player.id] }));
-    const seasonPlayersB = pB.map(player => ({ id: player.id, elo: season.ratings[player.id] }));
-    const seasonElo = computeElo(seasonPlayersA, seasonPlayersB, Number(match.scoreA), Number(match.scoreB));
-    applyMatch(season, match, seasonPlayersA, seasonPlayersB, seasonElo.deltaA, seasonElo.deltaB);
+  const seasons = {};
+  seasonIds.forEach(seasonId => {
+    seasons[seasonId] = buildScope(completed.filter(match => getMatchSeasonId(match) === seasonId));
   });
 
   const seasonDefinitions = Array.isArray(state.seasons) ? state.seasons : [];
@@ -1491,7 +1484,7 @@ function renderPlayers() {
 
 function formatProfileDate(date) {
   if (!date) return 'Inizio';
-  const parsed = new Date(date);
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00` : date);
   if (Number.isNaN(parsed.getTime())) return date;
   return parsed.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
@@ -1544,7 +1537,7 @@ function renderEloTrend(playerId, scope) {
   </div>`;
 }
 
-function renderBestMates(playerId, scope) {
+function renderBestMates(playerId, scope, periodLabel) {
   const entries = Object.entries(scope.partners[playerId] || {})
     .map(([partnerId, values]) => ({ partner: getPlayer(partnerId), ...values }))
     .filter(entry => entry.partner)
@@ -1557,7 +1550,7 @@ function renderBestMates(playerId, scope) {
     <div class="profile-section-heading">
       <div>
         <div class="player-detail-section-title">Best Mates</div>
-        <p class="profile-section-caption">ELO guadagnati insieme · classifica globale</p>
+        <p class="profile-section-caption">ELO guadagnati insieme · ${escHtml(periodLabel)}</p>
       </div>
     </div>
     <div class="best-mates-list">${entries.map((entry, index) => {
@@ -1568,7 +1561,7 @@ function renderBestMates(playerId, scope) {
         <span class="best-mate-rank">${rank}</span>
         <span class="best-mate-avatar">${playerImageMarkup(entry.partner, 'closeup')}</span>
         <span class="best-mate-name">${escHtml(entry.partner.name)}</span>
-        <span class="best-mate-value"><strong>${entry.eloGained >= 0 ? '+' : ''}${entry.eloGained}</strong><small>${entry.matches} ${entry.matches === 1 ? 'partita' : 'partite'}</small></span>
+        <span class="best-mate-value ${entry.eloGained < 0 ? 'is-negative' : ''}"><strong>${entry.eloGained >= 0 ? '+' : ''}${entry.eloGained}</strong><small>${entry.matches} ${entry.matches === 1 ? 'partita' : 'partite'}</small></span>
       </div>`;
     }).join('')}</div>
   </section>`;
@@ -1581,7 +1574,9 @@ function renderPlayerDetail(id, period = 'global') {
   const analytics = buildProfileAnalytics();
   const stats = analytics.stats[id] || { wins: 0, losses: 0, draws: 0, played: 0 };
   const globalHistory = analytics.scopes.global.history[id] || [];
-  const selectedPeriod = profilePeriodOptions(analytics).some(option => option.id === period) ? period : 'global';
+  const periodOptions = profilePeriodOptions(analytics);
+  const selectedPeriod = periodOptions.some(option => option.id === period) ? period : 'global';
+  const periodLabel = (periodOptions.find(option => option.id === selectedPeriod) || periodOptions[0]).label;
   const scope = getProfileScope(analytics, selectedPeriod);
   const winRate = stats.played ? Math.round(stats.wins / stats.played * 100) : 0;
   const tier = getPlayerTier(player.elo);
@@ -1611,11 +1606,11 @@ function renderPlayerDetail(id, period = 'global') {
     ${globalHistory.length ? `<section class="profile-analytics-section">
       <div class="profile-section-heading">
         <div class="profile-period-toggle" role="group" aria-label="Periodo ELO">
-          ${profilePeriodOptions(analytics).map(option => `<button class="profile-period-btn ${option.id === selectedPeriod ? 'active' : ''}" data-profile-period="${escHtml(option.id)}">${escHtml(option.label)}</button>`).join('')}
+          ${periodOptions.map(option => `<button class="profile-period-btn ${option.id === selectedPeriod ? 'active' : ''}" data-profile-period="${escHtml(option.id)}" aria-pressed="${option.id === selectedPeriod ? 'true' : 'false'}">${escHtml(option.label)}</button>`).join('')}
         </div>
       </div>
       ${renderEloTrend(id, scope)}
-    </section>${renderBestMates(id, analytics.scopes.global)}` : ''}`;
+    </section>${renderBestMates(id, scope, periodLabel)}` : ''}`;
   const detailImage = body.querySelector('.player-detail-image');
   detailImage.setAttribute('role', 'button');
   detailImage.setAttribute('tabindex', '0');
@@ -1632,12 +1627,12 @@ function renderPlayerDetail(id, period = 'global') {
       renderPlayerDetail(id, activeProfilePeriod);
     });
   });
-  openModal('modal-player-detail');
 }
 
 function openPlayerDetail(id) {
   activeProfilePeriod = 'global';
   renderPlayerDetail(id, activeProfilePeriod);
+  openModal('modal-player-detail');
 }
 
 function openPlayerImageFullscreen(player) {
@@ -1780,30 +1775,15 @@ function computeTournamentEloDeltas(t) {
 }
 
 function computeTournamentEloBreakdown(t) {
-  const ratings = Object.fromEntries(state.players.map(p => [p.id, ELO_DEFAULT]));
   const deltas = {};
   const calculations = [];
   const matchupByMatchId = new Map(t.matchups.filter(mu => mu.matchId).map(mu => [mu.matchId, mu]));
-  const completed = [...state.matches]
-    .filter(m => m.status === 'completed' && Number.isFinite(m.scoreA) && Number.isFinite(m.scoreB))
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
-
-  completed.forEach(m => {
-    const pA = m.teamA.map(id => ({ elo: ratings[id] })).filter(p => Number.isFinite(p.elo));
-    const pB = m.teamB.map(id => ({ elo: ratings[id] })).filter(p => Number.isFinite(p.elo));
-    if (pA.length < 2 || pB.length < 2) return;
-
-    const elo = computeElo(pA, pB, m.scoreA, m.scoreB);
-    const { deltaA, deltaB } = elo;
-    const matchup = matchupByMatchId.get(m.id);
-    if (matchup) {
-      deltas[matchup.cA] = (deltas[matchup.cA] || 0) + deltaA;
-      deltas[matchup.cB] = (deltas[matchup.cB] || 0) + deltaB;
-      calculations.push({ matchup, ...elo, scoreA: m.scoreA, scoreB: m.scoreB });
-    }
-
-    m.teamA.forEach(id => { if (ratings[id] !== undefined) ratings[id] += deltaA; });
-    m.teamB.forEach(id => { if (ratings[id] !== undefined) ratings[id] += deltaB; });
+  replayElo(getCompletedMatches(), ({ match, elo }) => {
+    const matchup = matchupByMatchId.get(match.id);
+    if (!matchup) return;
+    deltas[matchup.cA] = (deltas[matchup.cA] || 0) + elo.deltaA;
+    deltas[matchup.cB] = (deltas[matchup.cB] || 0) + elo.deltaB;
+    calculations.push({ matchup, ...elo, scoreA: Number(match.scoreA), scoreB: Number(match.scoreB) });
   });
 
   return { deltas, calculations };

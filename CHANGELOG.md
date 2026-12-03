@@ -5,7 +5,12 @@
 ### Added
 
 - Storico ELO nel profilo giocatore con filtro globale/stagionale predisposto.
-- Podio `Best Mates` basato sull'ELO guadagnato insieme e sul numero di partite.
+- Podio `Best Mates` basato sull'ELO guadagnato insieme e sul numero di partite, coerente con il periodo selezionato.
+
+### Changed
+
+- Replay ELO unificato in un helper condiviso per ranking, dettaglio match, tornei e statistiche profilo.
+- Le statistiche vittorie/sconfitte/pareggi escludono le partite con squadre incomplete o punteggi non numerici, come già fatto dall'ELO.
 
 ## [1.0.0] - 2026-11-11
 
