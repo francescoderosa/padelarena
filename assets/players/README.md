@@ -1,6 +1,6 @@
 # Player images
 
-Add optional PNG files in this directory using the player's exact `id` from the
+Add optional WebP files in this directory using the player's exact `id` from the
 stored roster:
 
 To inspect the ids in the browser console, run:
@@ -9,9 +9,11 @@ To inspect the ids in the browser console, run:
 JSON.parse(localStorage.getItem('padelRanking_v2')).players
 ```
 
-- `<id>_full.png`: transparent full-body image, used in ranking and match/result views.
-- `<id>_closeup.png`: close-up image, used in the Roster circular avatar.
-- `<id>_complete.png`: optional complete image, used in the player detail modal.
+- `<id>_full.webp`: transparent full-body image, used in ranking and match/result views.
+- `<id>_closeup.webp`: close-up image, used in the Roster circular avatar.
+- `<id>_complete.webp`: optional complete image, used in the player detail modal.
+
+The `_raw.webp` files are original-resolution backups and are not loaded by the app.
 
 Recommended source preparation:
 
@@ -23,7 +25,7 @@ Recommended source preparation:
 
 ## Normalize full-body images
 
-The `*_full.png` files can be normalized to a shared `704x1024` transparent
+Before conversion, PNG `*_full.png` sources can be normalized to a shared `704x1024` transparent
 canvas, with the visible character set to `1024px` high. The Brawl generator in
 `scripts/generate_brawl_assets.py` uses the same dimensions:
 
@@ -32,3 +34,9 @@ python3 normalize_full_images.py
 ```
 
 The originals are unchanged. Output files are written to `normalized/`.
+
+To convert PNG sources to the WebP files used by the app:
+
+```bash
+python3 scripts/resize-player-images.py
+```

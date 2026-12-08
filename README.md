@@ -257,7 +257,14 @@ npx wrangler pages secret put PUSH_ADMIN_SECRET
 
 `VAPID_PRIVATE_KEY` e `PUSH_ADMIN_SECRET` non devono mai essere pubblicati. `VAPID_PUBLIC_KEY` viene restituita dal solo endpoint server `/api/push/public-key` e usata dal browser per creare la subscription. L'endpoint amministrativo `/api/push/send` richiede l'header `X-Admin-Secret` e non viene chiamato dalla PWA.
 
-Le migrazioni SQL si trovano in `migrations/`. Oltre a `0001_push_subscriptions.sql`, `0002_club_state.sql` crea la tabella dello stato applicativo. In locale si può usare un database D1 locale con `wrangler pages dev .`; se il binding non è disponibile, l'app resta utilizzabile e la sincronizzazione segnala la configurazione mancante.
+Le migrazioni SQL si trovano in `migrations/`. Oltre a `0001_push_subscriptions.sql`, `0002_club_state.sql` crea la tabella dello stato applicativo. Prima di avviare Pages in locale, applica le migrazioni al database Miniflare:
+
+```bash
+npx wrangler d1 migrations apply controvetro-push --local
+npx wrangler pages dev .
+```
+
+Lo script `scripts/start-local.sh` esegue automaticamente il primo comando. Se il binding non è disponibile, l'app resta utilizzabile e la sincronizzazione segnala la configurazione mancante.
 
 ## LOGS
 

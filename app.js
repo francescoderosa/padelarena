@@ -964,7 +964,7 @@ function playerImageMarkup(player, type = 'full', className = '') {
   const suffix = ['closeup', 'complete'].includes(type) ? type : 'full';
   const placeholder = `assets/players/placeholder_${suffix}.png`;
   if (!player) return `<img class="${className}" src="${placeholder}" alt="" aria-hidden="true">`;
-  const src = `assets/players/${encodeURIComponent(player.id)}_${suffix}.png`;
+  const src = `assets/players/${encodeURIComponent(player.id)}_${suffix}.webp`;
   return `<img class="${className}" src="${src}" alt="" aria-hidden="true" onload="this.nextElementSibling.hidden=true;this.nextElementSibling.style.display='none'" onerror="this.hidden=true;this.nextElementSibling.hidden=false;this.nextElementSibling.style.display='inline-block'"><img class="${className} player-image-placeholder" src="${placeholder}" alt="" aria-hidden="true" hidden style="display:none">`;
 }
 
