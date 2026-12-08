@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -u
+set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${PORT:-8789}"
@@ -36,6 +36,7 @@ fi
 trap 'unset BIN_ID ACCESS_KEY' EXIT
 
 cd "$ROOT_DIR"
+wrangler d1 migrations apply controvetro-push --local
 exec wrangler pages dev . \
   --port "$PORT" \
   --binding "JSONBIN_BIN_ID=${BIN_ID}" \
