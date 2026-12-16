@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="650" viewBox="0 0 1440 650">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24104d"/>
+      <stop offset="1" stop-color="#110822"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d62839"/>
+      <stop offset="1" stop-color="#8d1025"/>
+    </linearGradient>
+    <filter id="neon" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="clip-one"><rect x="30" y="125" width="400" height="400" rx="22"/></clipPath>
+    <clipPath id="clip-two"><rect x="520" y="125" width="400" height="400" rx="22"/></clipPath>
+    <clipPath id="clip-three"><rect x="1010" y="125" width="400" height="400" rx="22"/></clipPath>
+  </defs>
+
+  <rect width="1440" height="650" fill="url(#bg)"/>
+  <text x="720" y="58" text-anchor="middle" fill="#ffd84d" font-family="Arial, sans-serif" font-size="30" font-weight="900" letter-spacing="3">AVATAR NATALE · TRE APPROCCI</text>
+  <text x="720" y="92" text-anchor="middle" fill="#cfc5ec" font-family="Arial, sans-serif" font-size="15">Preview concettuale sullo stesso avatar, senza modificare l'originale</text>
+
+  <!-- 1. Semplice sovrapposizione -->
+  <rect x="20" y="112" width="420" height="490" rx="28" fill="#38246e" stroke="#ffd84d" stroke-width="4"/>
+  <g clip-path="url(#clip-one)">
+    <image x="30" y="125" width="400" height="400" preserveAspectRatio="xMidYMid slice" xlink:href="assets/players/mvvl69yshvaz_complete.png"/>
+    <!-- Cappello applicato sopra l'avatar -->
+    <path d="M98 197 Q132 112 172 157 L188 185 Q144 177 98 197Z" fill="#d62839" stroke="#351228" stroke-width="4"/>
+    <path d="M96 191 Q143 174 190 184 L192 199 Q142 188 96 205Z" fill="#fff8ed" stroke="#351228" stroke-width="4"/>
+    <circle cx="174" cy="150" r="13" fill="#fff8ed" stroke="#351228" stroke-width="4"/>
+  </g>
+  <text x="230" y="560" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="22" font-weight="900">1 · SOVRAPPOSIZIONE</text>
+  <text x="230" y="585" text-anchor="middle" fill="#cfc5ec" font-family="Arial, sans-serif" font-size="14">Cappello e dettagli natalizi</text>
+
+  <!-- 2. Versione completa ridisegnata -->
+  <rect x="510" y="112" width="420" height="490" rx="28" fill="#38246e" stroke="#ff668e" stroke-width="4"/>
+  <g clip-path="url(#clip-two)">
+    <image x="520" y="125" width="400" height="400" preserveAspectRatio="xMidYMid slice" xlink:href="assets/players/mvvl69yshvaz_complete.png"/>
+    <!-- Esempio di ridisegno degli elementi principali -->
+    <path d="M570 330 Q720 274 866 330 L900 525 L550 525Z" fill="url(#coat)" stroke="#351228" stroke-width="6"/>
+    <path d="M570 330 Q720 291 866 330 L850 351 Q720 320 586 351Z" fill="#fff8ed" stroke="#351228" stroke-width="5"/>
+    <path d="M642 293 Q720 334 798 293 L782 410 Q720 446 658 410Z" fill="#fff8ed" stroke="#351228" stroke-width="5"/>
+    <path d="M632 256 Q720 206 808 256 L796 280 Q720 251 644 280Z" fill="#fff8ed" stroke="#351228" stroke-width="5"/>
+    <path d="M620 262 Q720 208 820 262 L808 235 Q720 177 632 235Z" fill="#d62839" stroke="#351228" stroke-width="6"/>
+    <circle cx="808" cy="235" r="19" fill="#fff8ed" stroke="#351228" stroke-width="5"/>
+    <path d="M657 267 Q720 311 783 267" fill="none" stroke="#c21831" stroke-width="7"/>
+  </g>
+  <text x="720" y="560" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="22" font-weight="900">2 · RIDISEGNO COMPLETO</text>
+  <text x="720" y="585" text-anchor="middle" fill="#cfc5ec" font-family="Arial, sans-serif" font-size="14">Costume, barba e palette natalizia</text>
+
+  <!-- 3. Cartoon / arcade -->
+  <rect x="1000" y="112" width="420" height="490" rx="28" fill="#38246e" stroke="#45e8ff" stroke-width="4" filter="url(#neon)"/>
+  <g clip-path="url(#clip-three)">
+    <image x="1010" y="125" width="400" height="400" preserveAspectRatio="xMidYMid slice" xlink:href="assets/players/mvvl69yshvaz_complete.png"/>
+    <!-- Trattamento arcade: contrasti, contorni e accessori esagerati -->
+    <path d="M1072 202 Q1112 112 1160 157 L1178 186 Q1122 175 1072 202Z" fill="#e62445" stroke="#0d183d" stroke-width="8"/>
+    <path d="M1068 194 Q1126 175 1180 185 L1182 205 Q1125 190 1068 211Z" fill="#fff" stroke="#0d183d" stroke-width="8"/>
+    <circle cx="1164" cy="151" r="17" fill="#fff" stroke="#0d183d" stroke-width="8"/>
+    <path d="M1095 284 Q1125 260 1155 283 Q1185 260 1215 284 Q1205 337 1155 350 Q1105 337 1095 284Z" fill="#fff" stroke="#0d183d" stroke-width="7"/>
+    <path d="M1060 338 Q1155 294 1250 338 L1260 525 L1050 525Z" fill="#e62445" stroke="#0d183d" stroke-width="8" opacity=".92"/>
+    <path d="M1066 342 Q1155 316 1244 342" fill="none" stroke="#ffd84d" stroke-width="9"/>
+    <text x="1035" y="167" fill="#45e8ff" font-family="Arial, sans-serif" font-size="22" font-weight="900" transform="rotate(-10 1035 167)">HO HO!</text>
+    <text x="1260" y="245" fill="#ffd84d" font-family="Arial, sans-serif" font-size="28" font-weight="900" transform="rotate(12 1260 245)">★</text>
+    <text x="1040" y="430" fill="#45e8ff" font-family="Arial, sans-serif" font-size="26" font-weight="900" transform="rotate(-12 1040 430)">XMAS!</text>
+  </g>
+  <text x="1210" y="560" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="22" font-weight="900">3 · CARTOON / ARCADE</text>
+  <text x="1210" y="585" text-anchor="middle" fill="#cfc5ec" font-family="Arial, sans-serif" font-size="14">Contorni neon e accessori esagerati</text>
+</svg>

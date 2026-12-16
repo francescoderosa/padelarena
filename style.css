@@ -1442,6 +1442,74 @@ body {
   letter-spacing: 0.08em;
   font-size: 0.75rem;
 }
+.avatar-skin-selector {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 2px solid rgba(255, 255, 255, 0.14);
+}
+.avatar-skin-title {
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.avatar-skin-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.avatar-skin-option {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.avatar-skin-option.is-selected {
+  border-color: var(--bs-yellow);
+  background: rgba(255, 217, 61, 0.18);
+  color: var(--bs-yellow);
+}
+.avatar-skin-option:focus-visible {
+  outline: 3px solid var(--bs-yellow);
+  outline-offset: 2px;
+}
+.avatar-skin-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+.avatar-skin-option.is-selected:disabled {
+  opacity: 0.82;
+}
+.avatar-skin-status {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.avatar-skin-status.is-error {
+  color: #ffd0d0;
+}
+.avatar-skin-reasons {
+  display: grid;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+.avatar-skin-reasons strong {
+  color: #fff;
+}
 .player-detail-section-title {
   font-family: var(--font-display);
   color: #fff;
@@ -2457,6 +2525,24 @@ select option { background: #2a1a66; }
   .page-header > .btn { width: 100%; }
   .footer-sync-label { display: none; }
   .footer-sync-tools { gap: 10px; }
+}
+
+img.avatar-fit-contain,
+img.avatar-fit-cover {
+  width: 100%;
+  height: 100%;
+}
+img.avatar-fit-contain { object-fit: contain; }
+img.avatar-fit-cover { object-fit: cover; }
+img.avatar-position-top { object-position: center top; }
+img.avatar-position-bottom { object-position: center bottom; }
+img.avatar-position-center { object-position: center center; }
+.match-winner-players .match-winner-image.avatar-fit-contain { width: 84px; height: 128px; }
+.tourn-winners .tourn-winner-image.avatar-fit-contain { width: 84px; height: 150px; }
+
+@media (max-width: 620px) {
+  .match-winner-players .match-winner-image.avatar-fit-contain { width: 60px; height: 92px; }
+  .tourn-winners .tourn-winner-image.avatar-fit-contain { width: 52px; height: 108px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

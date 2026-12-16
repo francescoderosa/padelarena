@@ -2,7 +2,27 @@ name = "controvetro-pro-league"
 compatibility_date = "2026-05-03"
 pages_build_output_dir = "."
 
+services = [
+  { binding = "AVATAR_SKIN_SERVICE", service = "avatar-skin" },
+]
+
+[vars]
+CLUB_STATE_ID = "controvetro-dev"
+
 [[d1_databases]]
+binding = "PUSH_DB"
+database_name = "controvetro-dev"
+database_id = "94ca3648-1f3d-49e2-b1e3-2e79660191dd"
+
+[env.production]
+services = [
+  { binding = "AVATAR_SKIN_SERVICE", service = "avatar-skin" },
+]
+
+[env.production.vars]
+CLUB_STATE_ID = "controvetro"
+
+[[env.production.d1_databases]]
 binding = "PUSH_DB"
 database_name = "controvetro-push"
 database_id = "0a4f5fe0-c302-4e3c-98b1-9c8705fe310b"

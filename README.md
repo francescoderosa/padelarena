@@ -13,6 +13,64 @@ PWA moderna per gestire partite di padel, serate a torneo e classifica ELO condi
 
 ---
 
+## 🧩 Dipendenze e servizi
+
+### Tool locali
+
+| Tool | Uso |
+| --- | --- |
+| Node.js 20+ / npm | runtime e script del progetto |
+| Wrangler 4.x (`npx wrangler`) | Pages, Workers, D1 e R2 in locale |
+| Python 3 | server statico degli asset sorgente (`assets/`) |
+| Make | target `start-local` / `start-all` |
+| `rembg` + Pillow | opzionale, rigenerazione degli asset avatar |
+
+### Servizi Cloudflare
+
+| Servizio | Uso | Config |
+| --- | --- | --- |
+| Pages | hosting PWA + Functions `/api/*` | `wrangler.toml` (root) |
+| Workers | Worker `avatar-skin` (catalogo, generazione, budget) | `workers/avatar-skin/wrangler.toml` |
+| D1 | database `controvetro-push` (`club_state`, `push_subscriptions`, `avatar_*`) | binding `PUSH_DB` |
+| R2 | immagini avatar generate | `controvetro-avatar` (prod), `controvetro-avatar-dev` (dev) |
+| Workers AI | provider `cloudflare` (`@cf/black-forest-labs/flux-2-klein-4b`) | binding `AI` |
+| Cloudflare Images | resize input a 511×511 | binding `IMAGES` |
+| Service Binding | Pages → Worker | `AVATAR_SKIN_SERVICE` |
+
+### Servizi esterni / opzionali
+
+- **JSONBin** – solo import legacy (`npm run import:jsonbin`); richiede `JSONBIN_BIN_ID` e `JSONBIN_API_KEY`.
+- **Mage** (`api.mage.space`) – provider alternativo; richiede `MAGE_API_KEY`.
+- **Web Push / VAPID** – notifiche; richiede `VAPID_*` e `PUSH_ADMIN_SECRET`.
+- **`rembg`/Pillow** – generazione degli asset, non necessario a runtime.
+
+### Stack locale
+
+| Porta | Servizio |
+| --- | --- |
+| 8789 | app Pages |
+| 8787 | worker `avatar-skin` |
+| 8788 | asset sorgente (solo `assets/`) |
+
+- `make start-local` – solo app Pages (usa il worker deployato).
+- `make start-all` – app, worker locale, asset server e D1 condiviso; provider Cloudflare (richiede `npx wrangler login`).
+- `make start-all PROVIDER=mock` – stesso stack senza AI reale, nessun costo.
+- `make start-all PROVIDER=mage` – provider Mage (richiede `MAGE_API_KEY`).
+
+Dettagli su architettura, costi e troubleshooting: [docs/AVATAR_SKIN_PROVIDER_AI.md](docs/AVATAR_SKIN_PROVIDER_AI.md).
+
+---
+
+## 🎨 Skin Avatar con AI
+
+La generazione delle skin avatar usa un'architettura a provider (Mage e
+Cloudflare Workers AI), con budget giornaliero a crediti e caching delle
+immagini su R2. Architettura, diagrammi di flusso, costi e istruzioni per il
+test locale sono in
+[docs/AVATAR_SKIN_PROVIDER_AI.md](docs/AVATAR_SKIN_PROVIDER_AI.md).
+
+---
+
 ## ⚡ Calcolo ELO delle serate torneo
 
 Per ogni matchup completato, l'app calcola la variazione ELO confrontando la forza media delle due coppie con il risultato ottenuto.
@@ -431,9 +489,13 @@ La funzionalità attuale è volutamente generica: consente di iscrivere un dispo
 Wrangler è già installato nel progetto. Per avviare anche la Function `/api/sync`:
 
 1. Copia `.env.example` in `.env`.
-2. Inserisci in `.env` un `CLUB_STATE_ID` coerente con l'ambiente locale.
-3. Avvia il server con `wrangler pages dev .`.
-4. Apri `http://localhost:8788`.
+2. Inserisci in `.env` un `CLUB_STATE_ID` coerente con l'ambiente locale (in locale `controvetro-local`).
+3. Avvia il server con `make start-local` (porta 8789) oppure `npx wrangler pages dev . --port 8789`.
+4. Apri `http://localhost:8789`.
+
+Per lo stack completo (avatar AI, worker e asset sorgente) usa `make start-all`: vedi
+[Dipendenze e servizi](#-dipendenze-e-servizi) e
+[docs/AVATAR_SKIN_PROVIDER_AI.md](docs/AVATAR_SKIN_PROVIDER_AI.md).
 
 Il file `.env` è escluso da Git e non deve essere pubblicato o condiviso. Wrangler carica automaticamente questo file durante `pages dev`.
 

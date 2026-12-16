@@ -68,6 +68,7 @@ let activePage = 'ranking';
 let pushPublicKey = null;
 let activeProfilePeriod = 'global';
 let profileAnalyticsCache = { key: null, value: null };
+let avatarSkinController = null;
 
 // ── ARCADE AUDIO SYNTHESIZER (Pure Web Audio API, Zero Dependencies) ───────
 let audioCtx = null;
@@ -306,6 +307,7 @@ function loadState() {
   if (!state.matches) state.matches = [];
   if (!state.updatedAt) state.updatedAt = 0;
 
+  AvatarSkins.normalizePlayers(state.players);
   state.players.forEach(p => { if (!p.elo) p.elo = ELO_DEFAULT; });
   state.matches.forEach(m => {
     if (!m.status) m.status = 'completed';
@@ -405,11 +407,12 @@ async function pullFromCloud(options = { silent: false, force: false }) {
       state.tournaments = Array.isArray(record.tournaments) ? record.tournaments : [];
       state.updatedAt = cloudUpdatedAt || Date.now();
 
+      AvatarSkins.normalizePlayers(state.players);
       normalizeTournamentScoring(state.tournaments);
 
       recomputeAllElo();
       saveState(true);
-      renderPage(activePage);
+      refreshAvatarViews();
 
       const tournDetailModal = document.getElementById('modal-tourn-detail');
       if (tournDetailModal && !tournDetailModal.classList.contains('hidden')) {
@@ -849,6 +852,66 @@ function renderPage(p) {
   if (p === 'players') renderPlayers();
 }
 
+function isModalOpen(id) {
+  return Boolean(document.getElementById(id)?.classList.contains('hidden') === false);
+}
+
+function refreshAvatarViews() {
+  renderPage(activePage);
+
+  const profileBody = document.getElementById('player-detail-body');
+  if (isModalOpen('modal-player-detail') && profileBody?.dataset.playerId) {
+    renderPlayerDetail(profileBody.dataset.playerId, activeProfilePeriod);
+  }
+
+  const fullscreenBody = document.getElementById('player-image-fullscreen-body');
+  if (isModalOpen('modal-player-image') && fullscreenBody?.dataset.playerId) {
+    renderPlayerImageFullscreen(fullscreenBody.dataset.playerId);
+  }
+
+  const matchBody = document.getElementById('match-detail-body');
+  if (isModalOpen('modal-match-detail') && matchBody?.dataset.matchId) {
+    openMatchDetail(matchBody.dataset.matchId, true);
+  }
+
+  const tournamentBody = document.getElementById('tourn-detail-body');
+  if (isModalOpen('modal-tourn-detail') && tournamentBody?.dataset.tournamentId) {
+    openTournamentDetail(tournamentBody.dataset.tournamentId, true);
+  }
+
+  if (isModalOpen('modal-result')) {
+    const match = state.matches.find(item => item.id === document.getElementById('result-match-id')?.value);
+    if (match) {
+      const context = match.tournamentId ? 'tournament-matchup-preview' : 'team-preview';
+      document.getElementById('result-teams-preview').innerHTML = `${teamPreviewMarkup(match.teamA, 'result-team-a', context)}
+        <span class="result-vs">VS</span>
+        ${teamPreviewMarkup(match.teamB, 'result-team-b', context)}`;
+    }
+  }
+
+  if (isModalOpen('modal-player-selection')) renderPlayerSelection();
+}
+
+function initAvatarSkins() {
+  avatarSkinController = AvatarSkins.createController({
+    getPlayer,
+    persist: (playerId, selection) => {
+      const player = getPlayer(playerId);
+      if (!player) return false;
+      if (selection) player.avatarSkin = selection;
+      else delete player.avatarSkin;
+      saveState();
+      return true;
+    },
+    onChange: refreshAvatarViews,
+    isProfileOpen: playerId => isModalOpen('modal-player-detail')
+      && document.getElementById('player-detail-body')?.dataset.playerId === playerId,
+  });
+  document.addEventListener('visibilitychange', () => avatarSkinController.handleVisibilityChange());
+  window.addEventListener('offline', () => avatarSkinController.handleOffline());
+  window.addEventListener('online', () => avatarSkinController.handleOnline());
+}
+
 // ── Modal helpers ────────────────────────────────────────────────────────────
 function openModal(id) {
   playSfx('click');
@@ -857,6 +920,7 @@ function openModal(id) {
 function closeModal(id) {
   playSfx('click');
   document.getElementById(id).classList.add('hidden');
+  if (id === 'modal-player-detail') avatarSkinController?.closeProfile();
 }
 
 function isAppInstalled() {
@@ -960,19 +1024,15 @@ function coupleNamesMarkup(couple, options = {}) {
   }).join('<br>');
 }
 
-function playerImageMarkup(player, type = 'full', className = '') {
-  const suffix = ['closeup', 'complete'].includes(type) ? type : 'full';
-  const placeholder = `assets/players/placeholder_${suffix}.png`;
-  if (!player) return `<img class="${className}" src="${placeholder}" alt="" aria-hidden="true">`;
-  const src = `assets/players/${encodeURIComponent(player.id)}_${suffix}.webp`;
-  return `<img class="${className}" src="${src}" alt="" aria-hidden="true" onload="this.nextElementSibling.hidden=true;this.nextElementSibling.style.display='none'" onerror="this.hidden=true;this.nextElementSibling.hidden=false;this.nextElementSibling.style.display='inline-block'"><img class="${className} player-image-placeholder" src="${placeholder}" alt="" aria-hidden="true" hidden style="display:none">`;
+function playerImageMarkup(player, context = 'default', className = '') {
+  return AvatarSkins.playerImageMarkup(player, context, className);
 }
 
 function teamPlayersMarkup(ids, className = '') {
   return ids.map(id => {
     const player = getPlayer(id);
     return `<div class="match-player ${className}">
-      <span class="match-player-figure">${playerImageMarkup(player, 'closeup')}</span>
+      <span class="match-player-figure">${playerImageMarkup(player, 'match-players')}</span>
       <span class="match-player-name">${coupleNamesMarkup([id], { initials: true })}</span>
     </div>`;
   }).join('');
@@ -1043,11 +1103,11 @@ function setWins(sets) {
   }, { a: 0, b: 0 });
 }
 
-function teamPreviewMarkup(ids, teamClass) {
+function teamPreviewMarkup(ids, teamClass, context = 'team-preview') {
   return `<div class="result-team ${teamClass}">${ids.map(id => {
     const player = getPlayer(id);
     return `<div class="result-player">
-      <span class="result-player-figure">${playerImageMarkup(player, 'full')}</span>
+      <span class="result-player-figure">${playerImageMarkup(player, context)}</span>
       <span>${player ? escHtml(player.name) : '?'}</span>
     </div>`;
   }).join('')}</div>`;
@@ -1081,7 +1141,7 @@ function renderRanking() {
       <div class="rank-card ${pos <= 3 ? 'rank-' + pos : ''}" data-player-detail="${p.id}" tabindex="0" role="button" aria-label="Apri il profilo di ${escHtml(p.name)}">
          <div class="rank-pos">${positionLabel}</div>
         <div class="rank-avatar-wrap">
-          ${playerImageMarkup(p, 'full', 'rank-player-image')}
+          ${playerImageMarkup(p, 'ranking', 'rank-player-image')}
         </div>
         <div class="rank-info">
           <div class="rank-name-row">
@@ -1196,7 +1256,7 @@ function renderMatchCard(m, isOngoing) {
 }
 
 function teamWinnerMarkup(ids) {
-  const images = ids.map(id => playerImageMarkup(getPlayer(id), 'full', 'match-winner-image')).join('');
+  const images = ids.map(id => playerImageMarkup(getPlayer(id), 'match-winner', 'match-winner-image')).join('');
   const initials = coupleNamesMarkup(ids, { initials: true });
   return `${images}<div class="match-winner-initials">${initials}</div>`;
 }
@@ -1215,7 +1275,7 @@ function bindMatchCardEvents(container) {
   );
 }
 
-function openMatchDetail(matchId) {
+function openMatchDetail(matchId, silent = false) {
   const match = state.matches.find(m => m.id === matchId);
   if (!match) return;
 
@@ -1238,7 +1298,7 @@ function openMatchDetail(matchId) {
     const player = getPlayer(id);
     const delta = deltas[id] || 0;
     return `<div class="match-detail-player ${side === winnerSide ? 'detail-player-winner' : ''}">
-      <span class="match-detail-player-image">${playerImageMarkup(player, 'closeup')}</span>
+      <span class="match-detail-player-image">${playerImageMarkup(player, 'match-detail')}</span>
       <span class="match-detail-player-name">${player ? escHtml(player.name) : '?'}</span>
       <strong class="elo-delta ${delta > 0 ? 'positive' : delta < 0 ? 'negative' : ''}">${delta > 0 ? '+' : ''}${delta} ELO</strong>
     </div>`;
@@ -1246,7 +1306,9 @@ function openMatchDetail(matchId) {
 
   const winnerText = winnerSide ? `Vittoria ${winnerSide.toUpperCase()}` : 'Partita non ancora assegnata';
   document.getElementById('match-detail-title').textContent = `🎾 Partita del ${fmtDate(match.date)}`;
-  document.getElementById('match-detail-body').innerHTML = `
+  const detailBody = document.getElementById('match-detail-body');
+  detailBody.dataset.matchId = matchId;
+  detailBody.innerHTML = `
     <div class="match-detail-result ${winnerSide ? 'has-winner' : ''}">
       <div class="match-detail-teams">
         <div class="match-detail-team match-detail-team-a">${coupleNamesMarkup(match.teamA, { initials: true })}</div>
@@ -1259,7 +1321,7 @@ function openMatchDetail(matchId) {
      <div class="match-detail-section-title">Variazione ELO giocatori</div>
      <div class="match-detail-players">${playerRows}</div>
      ${eloCalculationMarkup(calculation, match.scoreA, match.scoreB)}`;
-  openModal('modal-match-detail');
+  if (!silent) openModal('modal-match-detail');
 }
 
 function deleteMatch(id) {
@@ -1466,7 +1528,7 @@ function renderPlayers() {
     const tier = getPlayerTier(p.elo);
     return `
     <div class="player-card" data-player-detail="${p.id}" tabindex="0" role="button" aria-label="Apri il profilo di ${escHtml(p.name)}">
-      <div class="player-avatar">${playerImageMarkup(p, 'closeup', 'player-closeup-image')}</div>
+      <div class="player-avatar">${playerImageMarkup(p, 'roster', 'player-closeup-image')}</div>
       <div class="player-card-name">${escHtml(p.name)}</div>
       <span class="rank-tier-badge ${tier.class}">${tier.icon} ${tier.name}</span>
       <div class="player-card-elo">⚡ ${p.elo} ELO</div>
@@ -1559,7 +1621,7 @@ function renderBestMates(playerId, scope, periodLabel) {
       previous = { eloGained: entry.eloGained, matches: entry.matches, rank };
       return `<div class="best-mate-row">
         <span class="best-mate-rank">${rank}</span>
-        <span class="best-mate-avatar">${playerImageMarkup(entry.partner, 'closeup')}</span>
+        <span class="best-mate-avatar">${playerImageMarkup(entry.partner, 'best-mates')}</span>
         <span class="best-mate-name">${escHtml(entry.partner.name)}</span>
         <span class="best-mate-value ${entry.eloGained < 0 ? 'is-negative' : ''}"><strong>${entry.eloGained >= 0 ? '+' : ''}${entry.eloGained}</strong><small>${entry.matches} ${entry.matches === 1 ? 'partita' : 'partite'}</small></span>
       </div>`;
@@ -1584,15 +1646,17 @@ function renderPlayerDetail(id, period = 'global') {
   if (!body) return;
 
   document.getElementById('modal-player-detail-title').textContent = `${player.emoji || '🎾'} ${player.name}`;
+  body.dataset.playerId = id;
   body.innerHTML = `
     <div class="player-detail-hero">
       <div class="player-detail-image">
-        ${playerImageMarkup(player, 'complete', 'player-complete-image')}
+        ${playerImageMarkup(player, 'profile', 'player-complete-image')}
       </div>
       <div class="player-detail-summary">
         <span class="rank-tier-badge ${tier.class}">${tier.icon} ${tier.name}</span>
         <div class="player-detail-elo">${player.elo} <small>ELO</small></div>
         <span class="player-detail-caption">Profilo giocatore</span>
+        ${avatarSkinController?.getProfileMarkup(id) || ''}
       </div>
     </div>
     <div class="player-detail-section-title">Statistiche disponibili</div>
@@ -1615,11 +1679,17 @@ function renderPlayerDetail(id, period = 'global') {
   detailImage.setAttribute('role', 'button');
   detailImage.setAttribute('tabindex', '0');
   detailImage.setAttribute('aria-label', `Ingrandisci l'immagine di ${player.name}`);
-  detailImage.addEventListener('click', () => openPlayerImageFullscreen(player));
+  detailImage.addEventListener('click', () => openPlayerImageFullscreen(id));
   detailImage.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    openPlayerImageFullscreen(player);
+    openPlayerImageFullscreen(id);
+  });
+  body.querySelector('[data-avatar-skin-default]')?.addEventListener('click', () => {
+    avatarSkinController?.selectDefault(id);
+  });
+  body.querySelectorAll('[data-avatar-skin-apply]').forEach(button => {
+    button.addEventListener('click', () => avatarSkinController?.apply(id, button.dataset.avatarSkinApply));
   });
   body.querySelectorAll('[data-profile-period]').forEach(button => {
     button.addEventListener('click', () => {
@@ -1633,12 +1703,19 @@ function openPlayerDetail(id) {
   activeProfilePeriod = 'global';
   renderPlayerDetail(id, activeProfilePeriod);
   openModal('modal-player-detail');
+  avatarSkinController?.openProfile(id);
+}
+
+function renderPlayerImageFullscreen(player) {
+  const currentPlayer = typeof player === 'string' ? getPlayer(player) : player;
+  const body = document.getElementById('player-image-fullscreen-body');
+  if (!body || !currentPlayer) return;
+  body.dataset.playerId = currentPlayer.id;
+  body.innerHTML = playerImageMarkup(currentPlayer, 'fullscreen', 'player-fullscreen-image');
 }
 
 function openPlayerImageFullscreen(player) {
-  const body = document.getElementById('player-image-fullscreen-body');
-  if (!body) return;
-  body.innerHTML = playerImageMarkup(player, 'full', 'player-fullscreen-image');
+  renderPlayerImageFullscreen(player);
   openModal('modal-player-image');
 }
 
@@ -1819,7 +1896,7 @@ function renderTournamentCard(t) {
   const winnerCouple = done > 0 && ranking[0] ? t.couples[ranking[0].coupleIdx] : null;
   const winners = winnerCouple
     ? `<div class="tourn-winners" title="Coppia in testa">
-         ${winnerCouple.map(id => playerImageMarkup(getPlayer(id), 'full', 'tourn-winner-image')).join('')}
+         ${winnerCouple.map(id => playerImageMarkup(getPlayer(id), 'tournament-winner', 'tourn-winner-image')).join('')}
        </div>`
     : '';
 
@@ -1886,12 +1963,13 @@ function groupTournamentMatchups(t) {
   return rounds;
 }
 
-function openTournamentDetail(tid) {
+function openTournamentDetail(tid, silent = false) {
   const t = state.tournaments.find(x => x.id === tid);
   if (!t) return;
 
   document.getElementById('tourn-detail-title').textContent = `🎯 ${t.name}`;
   const body = document.getElementById('tourn-detail-body');
+  body.dataset.tournamentId = tid;
 
   const ranking = computeTournamentRanking(t);
   const { deltas: eloDeltas, calculations: eloCalculations } = computeTournamentEloBreakdown(t);
@@ -1996,7 +2074,7 @@ function openTournamentDetail(tid) {
     btn.addEventListener('click', () => openPlayerDetail(btn.dataset.playerDetail));
   });
 
-  openModal('modal-tourn-detail');
+  if (!silent) openModal('modal-tourn-detail');
 }
 
 function openMatchupResultModal(tid, muId) {
@@ -2037,9 +2115,9 @@ function openMatchupResultModal(tid, muId) {
     document.getElementById('result-scoreB').value = m.scoreB ?? mu.scoreB ?? 0;
   } else renderSetInputs('result-set-inputs', m.sets || []);
 
-  document.getElementById('result-teams-preview').innerHTML = `${teamPreviewMarkup(m.teamA, 'result-team-a')}
+  document.getElementById('result-teams-preview').innerHTML = `${teamPreviewMarkup(m.teamA, 'result-team-a', 'tournament-matchup-preview')}
     <span class="result-vs">VS</span>
-    ${teamPreviewMarkup(m.teamB, 'result-team-b')}`;
+    ${teamPreviewMarkup(m.teamB, 'result-team-b', 'tournament-matchup-preview')}`;
 
   openModal('modal-result');
 }
@@ -2147,7 +2225,7 @@ function renderPlayerSelection() {
        <label class="player-selection-card">
          <input type="checkbox" value="${player.id}" ${selectedTournamentPlayerIds.includes(player.id) ? 'checked' : ''}>
          <span class="player-selection-check" aria-hidden="true">✓</span>
-        <span class="player-selection-avatar">${playerImageMarkup(player, 'closeup')}</span>
+        <span class="player-selection-avatar">${playerImageMarkup(player, 'player-selection')}</span>
         <span class="player-selection-name">${escHtml(player.name)}</span>
         <span class="player-selection-elo">${player.elo} ELO</span>
       </label>`).join('');
@@ -2392,7 +2470,7 @@ function seedDemoData() {
 function registerSW() {
   if ('serviceWorker' in navigator) {
     return navigator.serviceWorker
-      .register('sw.js?v=4.16', { updateViaCache: 'none' })
+      .register('sw.js?v=4.18', { updateViaCache: 'none' })
       .catch(e => {
         console.warn('SW', e);
         return null;
@@ -2434,6 +2512,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initSyncModal();
   initInstallPrompt();
   initAutoSyncPolling();
+  initAvatarSkins();
 
   renderRanking();
   registerSW();
@@ -2441,6 +2520,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const cloudAvailable = syncConfig.autoSync
     ? await pullFromCloud({ silent: true, force: false })
     : false;
+
+  avatarSkinController.loadCatalog();
 
   if (state.players.length === 0 && (!syncConfig.autoSync || cloudAvailable)) {
     seedDemoData();

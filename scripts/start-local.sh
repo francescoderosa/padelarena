@@ -37,6 +37,7 @@ trap 'unset BIN_ID ACCESS_KEY' EXIT
 
 cd "$ROOT_DIR"
 wrangler d1 migrations apply controvetro-push --local
+printf '==> App su http://localhost:%s\n' "$PORT"
 exec wrangler pages dev . \
   --port "$PORT" \
   --binding "JSONBIN_BIN_ID=${BIN_ID}" \

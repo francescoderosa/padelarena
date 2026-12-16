@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 1,
+  "clubs": {
+    "controvetro-dev": [
+      { "playerId": "mvvjcutrtilb", "enabled": true },
+      { "playerId": "mvvjcutr9y2c", "enabled": true },
+      { "playerId": "mvw5pip08kev", "enabled": true },
+      { "playerId": "mvvl69yshvaz", "enabled": true },
+      { "playerId": "mvvjcutrdbxy", "enabled": true },
+      { "playerId": "mvvjcutrf2ic", "enabled": true },
+      { "playerId": "mvvl6lxu0xnz", "enabled": true },
+      { "playerId": "mvxkz03ccb68", "enabled": true },
+      { "playerId": "mvvl5pt8v56s", "enabled": true },
+      { "playerId": "mvvjcutrvaae", "enabled": true },
+      { "playerId": "mwdiex8y54to", "enabled": true },
+      { "playerId": "mvvl55fl2w0c", "enabled": true },
+      { "playerId": "mvvjcutrvgsf", "enabled": true },
+      { "playerId": "mwgppmyvn4zf", "enabled": true },
+      { "playerId": "mvwe1vvf4dvi", "enabled": true },
+      { "playerId": "mw1621du9hpv", "enabled": true },
+      { "playerId": "mvzv329qdc6g", "enabled": true },
+      { "playerId": "placeholder", "enabled": false }
+    ],
+    "controvetro": [
+      { "playerId": "mvvjcutrtilb", "enabled": true },
+      { "playerId": "mvvjcutr9y2c", "enabled": true },
+      { "playerId": "mvw5pip08kev", "enabled": true },
+      { "playerId": "mvvl69yshvaz", "enabled": true },
+      { "playerId": "mvvjcutrdbxy", "enabled": true },
+      { "playerId": "mvvjcutrf2ic", "enabled": true },
+      { "playerId": "mvvl6lxu0xnz", "enabled": true },
+      { "playerId": "mvxkz03ccb68", "enabled": true },
+      { "playerId": "mvvl5pt8v56s", "enabled": true },
+      { "playerId": "mvvjcutrvaae", "enabled": true },
+      { "playerId": "mwdiex8y54to", "enabled": true },
+      { "playerId": "mvvl55fl2w0c", "enabled": true },
+      { "playerId": "mvvjcutrvgsf", "enabled": true },
+      { "playerId": "mwgppmyvn4zf", "enabled": true },
+      { "playerId": "mvwe1vvf4dvi", "enabled": true },
+      { "playerId": "mw1621du9hpv", "enabled": true },
+      { "playerId": "mvzv329qdc6g", "enabled": true },
+      { "playerId": "placeholder", "enabled": false }
+    ]
+  }
+}

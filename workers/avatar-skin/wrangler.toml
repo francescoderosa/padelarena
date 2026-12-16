@@ -1,0 +1,91 @@
+name = "avatar-skin"
+main = "src/index.js"
+compatibility_date = "2026-05-03"
+workers_dev = true
+
+[vars]
+ENVIRONMENT = "development"
+CLUB_STATE_ID = "controvetro-dev"
+AVATAR_ENABLED = "true"
+AVATAR_PROVIDER = "cloudflare"
+ALLOW_AVATAR_PROVIDER_LIVE = "true"
+AVATAR_SOURCE_BASE_URL = "https://controvetro.dev.padelmate.it"
+AVATAR_SOURCE_ALLOWED_ORIGINS = "https://controvetro.dev.padelmate.it"
+AVATAR_SOURCE_MAX_BYTES = "10485760"
+AVATAR_OUTPUT_MAX_BYTES = "5242880"
+AVATAR_MAX_ATTEMPTS = "3"
+AVATAR_LEASE_MS = "60000"
+AVATAR_PROVIDER_POLL_MIN_MS = "30000"
+AVATAR_RATE_PLAYER_PER_HOUR = "3"
+AVATAR_RATE_CLUB_PER_HOUR = "20"
+AVATAR_RATE_IP_PER_HOUR = "10"
+AVATAR_RATE_GLOBAL_PER_DAY = "40"
+AVATAR_MOCK_SCENARIO = "success_after_poll"
+MAGE_API_BASE_URL = "https://api.mage.space"
+MAGE_MODEL_ID = "mango-v3-turbo"
+MAGE_OUTPUT_HOSTS = "cdn3.mage.space"
+AVATAR_BUDGET_DAILY_CREDITS = "110"
+AVATAR_CREDIT_USD_MICROS = "1000"
+AVATAR_PROVIDER_SUBMIT_TIMEOUT_MS = "30000"
+CLOUDFLARE_MODEL_ID = "@cf/black-forest-labs/flux-2-klein-4b"
+
+[[d1_databases]]
+binding = "PUSH_DB"
+database_name = "controvetro-dev"
+database_id = "94ca3648-1f3d-49e2-b1e3-2e79660191dd"
+migrations_dir = "../../migrations"
+
+[[r2_buckets]]
+binding = "AVATAR_GENERATED_BUCKET"
+bucket_name = "controvetro-avatar-dev"
+
+[ai]
+binding = "AI"
+
+[images]
+binding = "IMAGES"
+
+[env.production]
+name = "avatar-skin"
+workers_dev = false
+
+[env.production.vars]
+ENVIRONMENT = "production"
+CLUB_STATE_ID = "controvetro"
+AVATAR_ENABLED = "false"
+AVATAR_PROVIDER = "cloudflare"
+ALLOW_AVATAR_PROVIDER_LIVE = "false"
+AVATAR_SOURCE_BASE_URL = "https://controvetro.padelmate.it"
+AVATAR_SOURCE_ALLOWED_ORIGINS = "https://controvetro.padelmate.it"
+AVATAR_SOURCE_MAX_BYTES = "10485760"
+AVATAR_OUTPUT_MAX_BYTES = "5242880"
+AVATAR_MAX_ATTEMPTS = "3"
+AVATAR_LEASE_MS = "60000"
+AVATAR_PROVIDER_POLL_MIN_MS = "30000"
+AVATAR_RATE_PLAYER_PER_HOUR = "3"
+AVATAR_RATE_CLUB_PER_HOUR = "20"
+AVATAR_RATE_IP_PER_HOUR = "10"
+AVATAR_RATE_GLOBAL_PER_DAY = "40"
+MAGE_API_BASE_URL = "https://api.mage.space"
+MAGE_MODEL_ID = "mango-v3-turbo"
+MAGE_OUTPUT_HOSTS = "cdn3.mage.space"
+AVATAR_BUDGET_DAILY_CREDITS = "110"
+AVATAR_CREDIT_USD_MICROS = "1000"
+AVATAR_PROVIDER_SUBMIT_TIMEOUT_MS = "30000"
+CLOUDFLARE_MODEL_ID = "@cf/black-forest-labs/flux-2-klein-4b"
+
+[[env.production.d1_databases]]
+binding = "PUSH_DB"
+database_name = "controvetro-push"
+database_id = "0a4f5fe0-c302-4e3c-98b1-9c8705fe310b"
+migrations_dir = "../../migrations"
+
+[[env.production.r2_buckets]]
+binding = "AVATAR_GENERATED_BUCKET"
+bucket_name = "controvetro-avatar"
+
+[env.production.ai]
+binding = "AI"
+
+[env.production.images]
+binding = "IMAGES"
