@@ -113,6 +113,8 @@ test('Mage: output completato passa dalla rimozione dello sfondo prima della pub
   assert.equal(completed.status, 200);
   assert.equal((await jsonBody(completed)).generation.status, 'completed');
   assert.deepEqual(calls, [
+    { width: 768, height: 960, fit: 'scale-down' },
+    { format: 'image/png' },
     { segment: 'foreground' },
     { trim: 'border' },
     { width: 768, height: 960, fit: 'contain' },
@@ -347,7 +349,7 @@ test('scadenza end-exclusive e cambio versione bloccano apply/image conservando 
   assert.equal(context.bucket.objects.has(retainedKey), true);
 
   context.env.AVATAR_TEST_NOW = TEST_NOW + 30000;
-  await context.db.prepare('UPDATE avatar_skins SET generation_version = 2 WHERE skin_id = ?').bind('santa').run();
+  await context.db.prepare('UPDATE avatar_skins SET generation_version = generation_version + 1 WHERE skin_id = ?').bind('santa').run();
   const versioned = await context.request(`/status?generationId=${generation.generationId}`);
   assert.equal((await jsonBody(versioned)).generation.effectiveStatus, 'version_changed');
   const blockedImage = await context.request(`/image?generationId=${generation.generationId}`);

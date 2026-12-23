@@ -62,6 +62,9 @@ export function createFakeProvider(overrides = {}) {
     name: 'mock',
     model: 'fake-v1',
     calls,
+    async pricing() {
+      return this.name === 'mage' ? { width: 768, height: 960 } : null;
+    },
     async submit(payload) {
       calls.submit.push(payload);
       const requestId = `request-${calls.submit.length}`;
@@ -173,7 +176,12 @@ export async function jsonBody(response) {
   return text ? JSON.parse(text) : null;
 }
 
-export async function apply(context, playerId = TEST_PLAYER, skinId = 'santa', version = 1) {
+export async function apply(context, playerId = TEST_PLAYER, skinId = 'santa', version = null) {
+  if (version === null) {
+    const skin = await context.db.prepare('SELECT generation_version FROM avatar_skins WHERE skin_id = ?')
+      .bind(skinId).first();
+    version = skin?.generation_version;
+  }
   return context.request('/apply', {
     method: 'POST',
     body: { playerId, skinId, expectedGenerationVersion: version },
