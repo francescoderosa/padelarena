@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { acquireLease } from '../src/leases.js';
 import { ProviderError } from '../src/providers/errors.js';
+import { DEFAULT_AVATAR_OUTPUT_DIMENSIONS } from '../src/pricing.js';
 import { publishOutput } from '../src/recovery.js';
 import { sha256Hex } from '../src/images.js';
 import { apply, createFakeProvider, createTestContext, jsonBody, TEST_NOW, TEST_PLAYER, VALID_PNG } from './helpers/context.mjs';
@@ -113,11 +114,11 @@ test('Mage: output completato passa dalla rimozione dello sfondo prima della pub
   assert.equal(completed.status, 200);
   assert.equal((await jsonBody(completed)).generation.status, 'completed');
   assert.deepEqual(calls, [
-    { width: 768, height: 960, fit: 'scale-down' },
+    { ...DEFAULT_AVATAR_OUTPUT_DIMENSIONS, fit: 'scale-down' },
     { format: 'image/png' },
     { segment: 'foreground' },
     { trim: 'border' },
-    { width: 768, height: 960, fit: 'contain' },
+    { ...DEFAULT_AVATAR_OUTPUT_DIMENSIONS, fit: 'contain' },
     { format: 'image/png' },
   ]);
   const stored = await context.db.prepare(`

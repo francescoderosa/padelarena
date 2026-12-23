@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fitOutputWithin, readResponseBytes, removeBackground, validateOutputResponse } from '../src/images.js';
+import { DEFAULT_AVATAR_OUTPUT_DIMENSIONS } from '../src/pricing.js';
 import { VALID_PNG } from './helpers/context.mjs';
 
 const MAX = 5 * 1024 * 1024;
@@ -40,7 +41,7 @@ test('output: fit scale-down applica il limite 768x960 senza upscale', async () 
     mimeType: 'image/png',
     byteSize: VALID_PNG.length,
     sha256: 'unused',
-  }, { width: 768, height: 960 });
+  }, DEFAULT_AVATAR_OUTPUT_DIMENSIONS);
 
   assert.deepEqual(calls, [
     { width: 768, height: 960, fit: 'scale-down' },
@@ -100,12 +101,12 @@ test('output: removeBackground rifila il margine trasparente e ricrea il canvas 
     },
   };
 
-  await removeBackground(env, VALID_PNG, 'image/png', { width: 768, height: 960 });
+  await removeBackground(env, VALID_PNG, 'image/png', DEFAULT_AVATAR_OUTPUT_DIMENSIONS);
 
   assert.deepEqual(calls, [
     { segment: 'foreground' },
     { trim: 'border' },
-    { width: 768, height: 960, fit: 'contain' },
+    { ...DEFAULT_AVATAR_OUTPUT_DIMENSIONS, fit: 'contain' },
     { format: 'image/png' },
   ]);
 });

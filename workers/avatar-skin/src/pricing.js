@@ -1,11 +1,12 @@
+export const DEFAULT_AVATAR_OUTPUT_DIMENSIONS = Object.freeze({ width: 768, height: 960 });
+
 const DEFAULT_PRICING = {
-  mage: { usdPerGemMicros: 1000, width: 768, height: 960 },
+  mage: { usdPerGemMicros: 1000, ...DEFAULT_AVATAR_OUTPUT_DIMENSIONS },
   cloudflare: {
     neuronsPerInputTile: 5.37,
     neuronsPerOutputTile: 26.05,
     usdPerNeuronMicros: 11,
-    width: 768,
-    height: 960,
+    ...DEFAULT_AVATAR_OUTPUT_DIMENSIONS,
   },
 };
 

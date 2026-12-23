@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSeedSql } from '../../../../scripts/avatar-skins/seed-local.mjs';
 import worker from '../../src/index.js';
+import { DEFAULT_AVATAR_OUTPUT_DIMENSIONS } from '../../src/pricing.js';
 import { createLocalD1 } from './local-d1.mjs';
 
 const projectRoot = path.resolve(fileURLToPath(new URL('../../../../', import.meta.url)));
@@ -63,7 +64,7 @@ export function createFakeProvider(overrides = {}) {
     model: 'fake-v1',
     calls,
     async pricing() {
-      return this.name === 'mage' ? { width: 768, height: 960 } : null;
+      return this.name === 'mage' ? DEFAULT_AVATAR_OUTPUT_DIMENSIONS : null;
     },
     async submit(payload) {
       calls.submit.push(payload);
