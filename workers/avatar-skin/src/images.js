@@ -32,13 +32,18 @@ export async function transcodeToPng(env, bytes, mimeType) {
   return png;
 }
 
-export async function removeBackground(env, bytes, mimeType) {
+export async function removeBackground(env, bytes, mimeType, dimensions = null) {
   const images = env.IMAGES;
   if (!images?.input) throw new AvatarError('PROVIDER_OUTPUT_INVALID');
-  const response = (await images
+  let transformer = images
     .input(new Blob([bytes], { type: mimeType }).stream())
-    .transform({ segment: 'foreground' })
-    .output({ format: 'image/png' })).response();
+    .transform({ segment: 'foreground' });
+  if (dimensions) {
+    transformer = transformer
+      .transform({ trim: 'border' })
+      .transform({ ...dimensions, fit: 'contain' });
+  }
+  const response = (await transformer.output({ format: 'image/png' })).response();
   const output = new Uint8Array(await response.arrayBuffer());
   if (output.length === 0 || detectOutputMime(output) !== 'image/png') {
     throw new AvatarError('PROVIDER_OUTPUT_INVALID');

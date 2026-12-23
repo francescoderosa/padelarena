@@ -66,6 +66,7 @@ test('Pages: inoltra la variante immagine al Worker', async t => {
   });
 
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
   const target = new URL(binding.calls[0].url);
   assert.equal(target.pathname, '/image');
   assert.equal(target.searchParams.get('generationId'), 'generation-1');
@@ -99,7 +100,7 @@ test('Pages admin: auth esistente, club interno e reset/recover senza secret nel
   assert.deepEqual(await binding.calls[0].json(), { generationId: 'generation-1' });
 });
 
-test('Pages admin skin: reset e regenerate usano path espliciti', async t => {
+test('Pages admin skin: regenerate e realign usano path espliciti', async t => {
   const context = await createTestContext(t);
   const binding = bindingRecorder();
   Object.assign(context.env, { AVATAR_SKIN_SERVICE: binding, PUSH_ADMIN_SECRET: 'admin-test-secret' });
@@ -114,4 +115,16 @@ test('Pages admin skin: reset e regenerate usano path espliciti', async t => {
   assert.equal(response.status, 200);
   assert.equal(new URL(binding.calls[0].url).pathname, '/admin/skin/regenerate');
   assert.deepEqual(await binding.calls[0].json(), { generationId: 'generation-1' });
+
+  const realign = await skinAdminProxy({
+    request: new Request('https://controvetro.example/api/admin/skin/realign', {
+      method: 'POST',
+      headers: { 'X-Admin-Secret': 'admin-test-secret', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ generationId: 'generation-1' }),
+    }),
+    env: context.env,
+  });
+  assert.equal(realign.status, 200);
+  assert.equal(new URL(binding.calls[1].url).pathname, '/admin/skin/realign');
+  assert.deepEqual(await binding.calls[1].json(), { generationId: 'generation-1' });
 });

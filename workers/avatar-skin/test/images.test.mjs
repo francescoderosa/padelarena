@@ -80,6 +80,36 @@ test('output: removeBackground usa la segmentazione foreground e restituisce PNG
   assert.deepEqual(output, VALID_PNG);
 });
 
+test('output: removeBackground rifila il margine trasparente e ricrea il canvas full', async () => {
+  const calls = [];
+  const env = {
+    IMAGES: {
+      input() {
+        const chain = {
+          transform(options) {
+            calls.push(options);
+            return chain;
+          },
+          output(options) {
+            calls.push(options);
+            return { response: () => new Response(VALID_PNG) };
+          },
+        };
+        return chain;
+      },
+    },
+  };
+
+  await removeBackground(env, VALID_PNG, 'image/png', { width: 768, height: 960 });
+
+  assert.deepEqual(calls, [
+    { segment: 'foreground' },
+    { trim: 'border' },
+    { width: 768, height: 960, fit: 'contain' },
+    { format: 'image/png' },
+  ]);
+});
+
 test('output: HTML, JSON, vuoto e magic bytes sconosciuti sono rifiutati', async () => {
   for (const value of ['<html>error</html>', '{"error":true}', '', 'plain-text']) {
     await assert.rejects(validateOutputResponse(new Response(value), MAX), error => error.code === 'PROVIDER_OUTPUT_INVALID');

@@ -20,6 +20,8 @@ export async function onRequest(context) {
       ? 'admin-reset'
       : requestedAction === 'regenerate'
         ? 'admin-regenerate'
+        : requestedAction === 'realign'
+          ? 'admin-realign'
         : 'admin-recover';
     return await forwardAvatarRequest({
       request,

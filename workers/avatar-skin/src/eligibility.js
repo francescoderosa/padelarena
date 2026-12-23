@@ -90,6 +90,26 @@ export function sourceUrlFor(env, playerId, variant = 'complete') {
 export async function preflightSource(env, clubId, playerId) {
   const registryResult = await checkRegistry(env, clubId, playerId);
   if (!registryResult.eligible) throw new AvatarError(registryResult.reasonCode);
+  if (env.AVATAR_SOURCE_BUCKET?.get) {
+    const sourceKey = registryResult.source.completeAssetPath;
+    const object = await env.AVATAR_SOURCE_BUCKET.get(sourceKey);
+    if (!object) throw new AvatarError('SOURCE_MISSING');
+    let bytes;
+    try {
+      bytes = new Uint8Array(await object.arrayBuffer());
+    } catch {
+      throw new AvatarError('SOURCE_UNAVAILABLE');
+    }
+    const { source } = registryResult;
+    if (bytes.length !== source.completeByteSize || detectOutputMime(bytes) !== source.completeMimeType) {
+      throw new AvatarError('SOURCE_INTEGRITY_MISMATCH');
+    }
+    const hash = await sha256Hex(bytes);
+    if (hash !== source.completeSha256 || placeholderHashes.has(hash)) {
+      throw new AvatarError('SOURCE_INTEGRITY_MISMATCH');
+    }
+    return { source, sourceUrl: `r2://${sourceKey}` };
+  }
   const sourceUrl = sourceUrlFor(env, playerId, 'complete');
   let response;
   try {
@@ -99,8 +119,22 @@ export async function preflightSource(env, clubId, playerId) {
       headers: { Accept: 'image/webp' },
     });
   } catch (error) {
+    console.warn(JSON.stringify({
+      event: 'avatar_source_fetch_failed',
+      sourceUrl,
+      errorName: error?.name || 'unknown',
+      errorMessage: String(error?.message || error).slice(0, 160),
+    }));
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') throw new AvatarError('SOURCE_TIMEOUT');
     throw new AvatarError('SOURCE_UNAVAILABLE');
+  }
+  if (!response.ok || (response.status >= 300 && response.status < 400)) {
+    console.warn(JSON.stringify({
+      event: 'avatar_source_fetch_rejected',
+      sourceUrl,
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+    }));
   }
   if (response.status === 404) throw new AvatarError('SOURCE_MISSING');
   if (!response.ok || (response.status >= 300 && response.status < 400)) {

@@ -6,6 +6,7 @@ del progetto Padelmate/Controvetro.
 ## Documenti
 
 - `PIANO_AVATAR_SKIN.md`: piano di implementazione delle skin avatar.
+- `AVATAR_SKIN_README.md`: checklist operativa, smoke test dev e troubleshooting.
 - `AVATAR_SKIN_PROVIDER_AI.md`: provider AI (Mage/Cloudflare), budget a crediti e caching R2.
 - `AVATAR_SKIN_ANALISI_DECISIONI.md`: analisi tecnica e decisioni della feature avatar.
 - `PIANO_MIGRAZIONE_BACKEND.md`: evoluzione del backend e del Club Service.

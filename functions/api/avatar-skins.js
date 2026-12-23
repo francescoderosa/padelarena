@@ -35,8 +35,8 @@ export async function onRequest(context) {
     return clubJsonResponse({ error: 'Metodo non consentito', code: 'METHOD_NOT_ALLOWED', retryable: false }, 405);
   }
   try {
-    const { clubId, players } = await resolveRequestContext(request, env);
     const action = requestedAction(request);
+    const { clubId, players } = await resolveRequestContext(request, env, { loadState: action !== 'image' });
     if ((action === 'apply' && request.method !== 'POST') || (action !== 'apply' && request.method !== 'GET')) {
       return clubJsonResponse({ error: 'Metodo non consentito', code: 'METHOD_NOT_ALLOWED', retryable: false }, 405);
     }

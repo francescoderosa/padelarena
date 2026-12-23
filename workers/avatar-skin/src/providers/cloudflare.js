@@ -64,7 +64,16 @@ export class CloudflareProvider extends AvatarProvider {
     const pricing = await this.pricing();
     let sourceResponse;
     try {
-      sourceResponse = await fetch(sourceUrl, { redirect: 'manual', signal });
+      if (sourceUrl.startsWith('r2://')) {
+        const key = sourceUrl.slice('r2://'.length);
+        const object = await this.env.AVATAR_SOURCE_BUCKET?.get(key);
+        if (!object) throw new Error('R2 source object missing');
+        sourceResponse = new Response(object.body, {
+          headers: { 'Content-Type': object.httpMetadata?.contentType || 'image/webp' },
+        });
+      } else {
+        sourceResponse = await fetch(sourceUrl, { redirect: 'manual', signal });
+      }
     } catch (error) {
       throw new ProviderError('definite_failure', 'SOURCE_UNAVAILABLE', { cause: error, chargeCertain: false });
     }

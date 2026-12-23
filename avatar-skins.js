@@ -66,6 +66,7 @@
     RATE_LIMITED: 'Troppe richieste in questa finestra. Attendi il tempo indicato prima di riprovare manualmente.',
     BUDGET_EXHAUSTED: 'Budget generazioni esaurito. Non sono stati avviati nuovi tentativi.',
     PROVIDER_UNAVAILABLE: 'Il servizio di generazione non è disponibile. Nessun retry automatico è stato avviato.',
+    PROVIDER_CONTENT_FILTERED: 'Il provider ha rifiutato questa immagine o richiesta per il filtro di sicurezza. Non ritentare automaticamente.',
     PROVIDER_OUTPUT_INVALID: 'Il risultato generato non è valido. Resta visibile l’avatar originale.',
     PROVIDER_OUTPUT_TOO_LARGE: 'Il risultato generato supera il limite consentito. Resta visibile l’avatar originale.',
     OUTPUT_DOWNLOAD_FAILED: 'Download del risultato non riuscito. Resta visibile l’avatar originale.',

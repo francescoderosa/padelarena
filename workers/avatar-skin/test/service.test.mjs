@@ -114,6 +114,8 @@ test('Mage: output completato passa dalla rimozione dello sfondo prima della pub
   assert.equal((await jsonBody(completed)).generation.status, 'completed');
   assert.deepEqual(calls, [
     { segment: 'foreground' },
+    { trim: 'border' },
+    { width: 768, height: 960, fit: 'contain' },
     { format: 'image/png' },
   ]);
   const stored = await context.db.prepare(`

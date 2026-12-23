@@ -5,6 +5,7 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const ACTIONS = new Map([
   ['reset', 'admin-reset'],
   ['regenerate', 'admin-regenerate'],
+  ['realign', 'admin-realign'],
 ]);
 
 export async function onRequest(context) {

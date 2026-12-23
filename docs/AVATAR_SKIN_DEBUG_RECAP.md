@@ -120,7 +120,25 @@ Stack locale: **fermato** (porte 8787/8788/8789 libere).
 
 ---
 
-## 5. Prossimi passi (in ordine)
+## 5. Stato dev aggiornato (17 dicembre 2026)
+
+- Il preflight delle sorgenti dev legge `assets/players/*_complete.webp` dal
+  binding R2 `controvetro-avatar-dev`; il fetch Worker->Pages non è più usato
+  per la generazione e il precedente errore HTTP 522 è stato aggirato.
+- Il Worker dev ha il secret `AVATAR_RATE_LIMIT_SALT`; senza questo secret il
+  catalogo funzionava, ma `apply` falliva con `SERVICE_NOT_CONFIGURED`.
+- La prima chiamata reale con `mvvjcutrvaae` e skin `elf` ha raggiunto Workers
+  AI, che ha risposto con il filtro di sicurezza Cloudflare 3030 (`output has
+  been flagged`). Il record D1 è terminale `failed` con
+  `PROVIDER_CONTENT_FILTERED`; nessun output è stato pubblicato su R2.
+- In locale il test usuale usa `PROVIDER=mock`, che non chiama Workers AI e non
+  può riprodurre questo filtro. Il client ora mappa `PROVIDER_CONTENT_FILTERED`
+  a un messaggio esplicito invece del generico `INTERNAL_ERROR`; serve un nuovo
+  deploy Pages dev per pubblicare questa modifica.
+- Test verificati dopo le modifiche: `38/38` test avatar verdi e `git diff --check`
+  pulito.
+
+## 6. Prossimi passi (in ordine)
 
 1. Rivedere `headPublished` strict `sha256` contro i test (mock R2 con/senza `customMetadata`).
 2. Eseguire un nuovo E2E mock + reale pulito.
@@ -129,7 +147,7 @@ Stack locale: **fermato** (porte 8787/8788/8789 libere).
 
 ---
 
-## 6. Comandi utili per riprendere
+## 7. Comandi utili per riprendere
 
 ```bash
 # test worker

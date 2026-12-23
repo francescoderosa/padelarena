@@ -38,14 +38,20 @@ async function normalizeGeneratedOutput(env, provider, response, maxBytes) {
     return { fullOutput: completeOutput, completeOutput: null };
   }
 
-  const bytes = await removeBackground(env, completeOutput.bytes, completeOutput.mimeType);
-  const fullOutput = await ensureStorableOutput(env, {
+  return {
+    fullOutput: await normalizeFullOutput(env, completeOutput, dimensions),
+    completeOutput,
+  };
+}
+
+async function normalizeFullOutput(env, completeOutput, dimensions) {
+  const bytes = await removeBackground(env, completeOutput.bytes, completeOutput.mimeType, dimensions);
+  return ensureStorableOutput(env, {
     bytes,
     mimeType: 'image/png',
     byteSize: bytes.length,
     sha256: await sha256Hex(bytes),
-  }, dimensions);
-  return { fullOutput, completeOutput };
+  });
 }
 
 async function loadAttempt(env, generation) {
@@ -447,4 +453,49 @@ export async function recoverGeneration(env, generationId, clubId, { admin = fal
     await clearLease(env, generationId, lease, now(env) + leaseMs(env));
     throw error;
   }
+}
+
+export async function realignGeneration(env, generationId, clubId) {
+  const generation = await loadGeneration(env, generationId, clubId);
+  if (!generation || generation.status !== 'completed') {
+    throw new AvatarError('GENERATION_NOT_REGENERATABLE');
+  }
+  if (!generation.r2_key || !generation.complete_r2_key) {
+    throw new AvatarError('ASSET_UNAVAILABLE');
+  }
+
+  const provider = getProvider(env);
+  if (!supportsTransparentVariant(provider)) throw new AvatarError('SERVICE_NOT_CONFIGURED');
+  const dimensions = await outputDimensions(provider);
+  const completeObject = await env.AVATAR_GENERATED_BUCKET.get(generation.complete_r2_key);
+  if (!completeObject?.body) throw new AvatarError('ASSET_UNAVAILABLE');
+
+  const completeOutput = await ensureStorableOutput(
+    env,
+    await validateOutputResponse(new Response(completeObject.body), outputMaxBytes(env)),
+    dimensions,
+  );
+  const fullOutput = await normalizeFullOutput(env, completeOutput, dimensions);
+  await putCandidate(env, generation.r2_key, fullOutput);
+  const timestamp = now(env);
+  const updated = await env.PUSH_DB.prepare(`
+    UPDATE avatar_generations
+    SET output_mime = ?, output_bytes = ?, output_sha256 = ?, updated_at = ?
+    WHERE generation_id = ? AND club_id = ? AND status = 'completed'
+      AND r2_key = ? AND complete_r2_key = ?
+  `).bind(
+    fullOutput.mimeType, fullOutput.byteSize, fullOutput.sha256, timestamp,
+    generationId, clubId, generation.r2_key, generation.complete_r2_key,
+  ).run();
+  if (updated.meta?.changes !== 1) throw new AvatarError('GENERATION_NOT_REGENERATABLE');
+  await recordUsage(env, {
+    generationId,
+    clubId,
+    playerId: generation.player_id,
+    skinId: generation.skin_id,
+    eventType: 'admin_realign',
+    provider: provider.name,
+    metadata: { reason: 'normalize_full_asset' },
+  });
+  return loadGeneration(env, generationId, clubId);
 }

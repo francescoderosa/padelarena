@@ -3,20 +3,20 @@
     {
       "skinId": "santa",
       "label": "Santa",
-      "generationVersion": 1,
+      "generationVersion": 2,
       "eventStartAt": null,
       "eventEndAt": "2027-01-07T00:00:00.000Z",
       "enabled": true,
-      "prompt": "Preserve the exact identity, facial features, body proportions, full-body pose and centered composition of the person in the reference image. Dress the person in a tasteful Santa Claus outfit with seasonal details. Keep the entire body visible, preserve the original background and blend it with Christmas scene details, and add no text, logos, props covering the face, other people or additional characters."
+      "prompt": "Create a tasteful full-body festive character illustration from the reference image. Preserve the general body proportions, pose, centered composition, and natural unobstructed face. Dress the character in a classic red velvet Santa suit with white trim, black belt, and subtle seasonal details. Keep the entire body visible and use a clean neutral background. Add no text, logos, face-covering props, other people, or extra characters."
     },
     {
       "skinId": "elf",
       "label": "Elf",
-      "generationVersion": 1,
+      "generationVersion": 2,
       "eventStartAt": null,
       "eventEndAt": "2027-01-07T00:00:00.000Z",
       "enabled": true,
-      "prompt": "Preserve the exact identity, facial features, body proportions, full-body pose and centered composition of the person in the reference image. Dress the person in a tasteful Christmas elf outfit with seasonal details. Keep the entire body visible, preserve the original background and blend it with Christmas scene details, and add no text, logos, props covering the face, other people or additional characters."
+      "prompt": "Create a tasteful full-body festive character illustration from the reference image. Preserve the general body proportions, pose, centered composition, and natural unobstructed face. Dress the character in a tasteful Christmas elf outfit with green and red fabric and subtle seasonal details. Keep the entire body visible and use a clean neutral background. Add no text, logos, face-covering props, other people, or extra characters."
     }
   ]
 }

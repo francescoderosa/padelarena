@@ -8,6 +8,7 @@ const AVATAR_WORKER_PATHS = {
   'admin-recover': '/admin/recover',
   'admin-reset': '/admin/reset',
   'admin-regenerate': '/admin/skin/regenerate',
+  'admin-realign': '/admin/skin/realign',
 };
 
 export function clubJsonResponse(data, status = 200) {
@@ -17,11 +18,12 @@ export function clubJsonResponse(data, status = 200) {
   });
 }
 
-export async function resolveRequestContext(request, env) {
+export async function resolveRequestContext(request, env, { loadState = true } = {}) {
   const clubId = typeof env.CLUB_STATE_ID === 'string' ? env.CLUB_STATE_ID.trim() : '';
   if (!AVATAR_CLUB_IDS.has(clubId) || !env.PUSH_DB || !env.AVATAR_SKIN_SERVICE) {
     throw clubJsonResponse({ error: 'Servizio avatar non configurato', code: 'SERVICE_NOT_CONFIGURED', retryable: true }, 503);
   }
+  if (!loadState) return { clubId, state: null, players: [] };
   const row = await env.PUSH_DB.prepare('SELECT state_json FROM club_state WHERE club_id = ?').bind(clubId).first();
   if (!row) return { clubId, state: { players: [] }, players: [] };
   let state;
@@ -72,5 +74,14 @@ export async function forwardAvatarRequest({ request, env, clubId, action, body 
     headers.set('Content-Type', 'application/json');
     init.body = body;
   }
-  return env.AVATAR_SKIN_SERVICE.fetch(new Request(targetUrl.href, init));
+  const response = await env.AVATAR_SKIN_SERVICE.fetch(new Request(targetUrl.href, init));
+  if (action !== 'image' || !response.ok) return response;
+
+  const responseHeaders = new Headers(response.headers);
+  responseHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: responseHeaders,
+  });
 }

@@ -11,7 +11,7 @@ import {
   statusGeneration,
 } from './generations.js';
 import { AvatarError, errorResponse, readJsonBody, successResponse, validateId } from './http.js';
-import { recoverGeneration } from './recovery.js';
+import { realignGeneration, recoverGeneration } from './recovery.js';
 import { validateImageVariant } from './r2.js';
 
 function routeAction(pathname) {
@@ -33,6 +33,8 @@ function routeAction(pathname) {
     '/api/admin/skin/reset': 'admin-reset',
     '/admin/skin/regenerate': 'admin-regenerate',
     '/api/admin/skin/regenerate': 'admin-regenerate',
+    '/admin/skin/realign': 'admin-realign',
+    '/api/admin/skin/realign': 'admin-realign',
   };
   return routes[normalized] || null;
 }
@@ -83,7 +85,7 @@ export default {
           validateImageVariant(url.searchParams.get('variant')),
         );
       }
-      if (action === 'admin-recover' || action === 'admin-reset' || action === 'admin-regenerate') {
+      if (action === 'admin-recover' || action === 'admin-reset' || action === 'admin-regenerate' || action === 'admin-realign') {
         if (request.method !== 'POST') throw new AvatarError('METHOD_NOT_ALLOWED');
         const adminSecret = typeof env.PUSH_ADMIN_SECRET === 'string' ? env.PUSH_ADMIN_SECRET : '';
         const adminAuthorized = adminSecret
@@ -96,7 +98,9 @@ export default {
           ? await resetGeneration(env, clubId, generationId)
           : action === 'admin-regenerate'
             ? await regenerateGeneration(env, clubId, generationId)
-            : await recoverGeneration(env, generationId, clubId, { admin: true });
+            : action === 'admin-realign'
+              ? await realignGeneration(env, generationId, clubId)
+              : await recoverGeneration(env, generationId, clubId, { admin: true });
         return successResponse(
           { generation: await adminDto(env, clubId, generation) },
           generation.status === 'pending' ? 202 : 200,
