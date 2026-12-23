@@ -21,6 +21,9 @@ function bindingRecorder() {
 
 test('Pages: CLUB_STATE_ID obbligatorio senza fallback hostname e player verificato prima del binding', async t => {
   const context = await createTestContext(t);
+  const skin = await context.db.prepare('SELECT generation_version FROM avatar_skins WHERE skin_id = ?')
+    .bind('santa').first();
+  assert.ok(skin, 'La skin santa deve essere presente nel catalogo di test');
   const binding = bindingRecorder();
   Object.assign(context.env, { AVATAR_SKIN_SERVICE: binding });
   const missingClub = await publicProxy({
@@ -34,7 +37,7 @@ test('Pages: CLUB_STATE_ID obbligatorio senza fallback hostname e player verific
     request: new Request('https://controvetro.example/api/avatar-skins/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ playerId: 'not-in-state', skinId: 'santa', expectedGenerationVersion: 1 }),
+      body: JSON.stringify({ playerId: 'not-in-state', skinId: 'santa', expectedGenerationVersion: skin.generation_version }),
     }),
     env: context.env,
   });
@@ -45,7 +48,7 @@ test('Pages: CLUB_STATE_ID obbligatorio senza fallback hostname e player verific
     request: new Request('https://controvetro.example/api/avatar-skins/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ playerId: TEST_PLAYER, skinId: 'santa', expectedGenerationVersion: 1 }),
+      body: JSON.stringify({ playerId: TEST_PLAYER, skinId: 'santa', expectedGenerationVersion: skin.generation_version }),
     }),
     env: context.env,
   });

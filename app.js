@@ -2470,7 +2470,7 @@ function seedDemoData() {
 function registerSW() {
   if ('serviceWorker' in navigator) {
     return navigator.serviceWorker
-      .register('sw.js?v=4.18', { updateViaCache: 'none' })
+      .register('sw.js?v=4.20', { updateViaCache: 'none' })
       .catch(e => {
         console.warn('SW', e);
         return null;

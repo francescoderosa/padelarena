@@ -6,10 +6,12 @@
 
 - Generazione opzionale di avatar stagionali tramite Cloudflare Workers AI, con una variante `complete` per il profilo e una variante `full` trasparente derivata per le altre viste.
 - Endpoint amministrativi per il reset e la rigenerazione delle generazioni avatar.
+- Endpoint amministrativo `POST /api/admin/skin/realign` per riallineare gli asset `full` esistenti senza rigenerazione AI.
 
 ### Changed
 
 - La pipeline avatar conserva entrambe le varianti dalla stessa generazione AI, senza una seconda chiamata o un secondo addebito.
+- Gli asset `full` vengono normalizzati su un canvas uniforme e le immagini servite da R2/Pages usano una cache HTTP immutabile.
 
 ### Fixed
 

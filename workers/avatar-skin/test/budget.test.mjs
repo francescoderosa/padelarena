@@ -15,6 +15,9 @@ async function insertGenerations(context, count) {
   const generations = [];
   const sourceStatements = [];
   const generationStatements = [];
+  const skin = await context.db.prepare('SELECT generation_version FROM avatar_skins WHERE skin_id = ?')
+    .bind('santa').first();
+  assert.ok(skin, 'La skin santa deve essere presente nel catalogo di test');
   for (let index = 0; index < count; index += 1) {
     const generationId = `budget-generation-${index}`;
     const playerId = `budget-player-${index}`;
@@ -28,8 +31,8 @@ async function insertGenerations(context, count) {
     generationStatements.push(context.db.prepare(`
       INSERT INTO avatar_generations (
         generation_id, club_id, player_id, skin_id, generation_version, status, created_at, updated_at
-      ) VALUES (?, 'controvetro-dev', ?, 'santa', 1, 'pending', ?, ?)
-    `).bind(generationId, playerId, TEST_NOW, TEST_NOW));
+      ) VALUES (?, 'controvetro-dev', ?, 'santa', ?, 'pending', ?, ?)
+    `).bind(generationId, playerId, skin.generation_version, TEST_NOW, TEST_NOW));
   }
   await context.db.batch([...sourceStatements, ...generationStatements]);
   return generations;
@@ -40,7 +43,8 @@ async function reserve(context, generationId, credits) {
     .bind(generationId).first();
   const acquired = await acquireLease(context.env, generation, ['pending']);
   return reserveAttempt(context.env, acquired.generation, acquired.lease, {
-    sourceUrl: 'https://assets.test/source.png', prompt: 'test', generationVersion: 1,
+    sourceUrl: 'https://assets.test/source.png', prompt: 'test',
+    generationVersion: generation.generation_version,
   }, credits);
 }
 
